@@ -126,13 +126,16 @@
 </div>
 
 <script>
-  // A publishable key NÃO é um segredo — é a chave feita pra ficar embutida em
+  // A chave "anon" NÃO é um segredo — é a chave feita pra ficar embutida em
   // front-ends (o próprio Supabase diz "pode ser compartilhada publicamente"),
   // só identifica o projeto; quem autentica de verdade é o login (email/senha)
   // via Supabase Auth, validado pela Edge Function a cada chamada (restrita a
   // um e-mail específico, não a qualquer usuário autenticado do projeto).
+  // Usamos a chave "anon" legada (formato JWT) em vez da publishable key nova
+  // porque o gateway de Edge Functions deste projeto ainda só reconhece esse
+  // formato para autorizar a chamada à function "painel".
   var SUPABASE_URL = 'https://blseinmfyovbwpovfegf.supabase.co';
-  var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_b9KaTDdygPhZ8gtW4_YScg_uJ2r2Fum';
+  var SUPABASE_PUBLISHABLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJsc2Vpbm1meW92Yndwb3ZmZWdmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU2NTcxOTAsImV4cCI6MjEwMTIzMzE5MH0.LmrXwzyNIBFw6iZjD78S5tbEIgNSAbGPkmgwdaF5ACw';
   var FUNCTION_URL = SUPABASE_URL + '/functions/v1/painel';
 
   var CHAVE_ACCESS = 'liviaPainelAccessToken';
