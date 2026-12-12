@@ -48,7 +48,8 @@
   button.secundario { background: #e4e4e8; color: #1c1c1e; }
   button:active { opacity: 0.8; }
   button:disabled { opacity: 0.5; cursor: default; }
-  #erro-login { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
+  #erro-login, #erro-senha { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
+  #tela-definir-senha { display: none; }
   header { display: flex; justify-content: space-between; align-items: baseline; }
   .resumo-kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
   .resumo-kpis .item { flex: 1 1 140px; background: #faf7f5; border-radius: 8px; padding: 8px 10px; }
@@ -86,6 +87,17 @@
   <input type="password" id="input-senha" autocomplete="current-password" />
   <button id="botao-entrar">Entrar</button>
   <div id="erro-login"></div>
+</div>
+
+<div id="tela-definir-senha" class="cartao" style="max-width: 360px; margin-top: 40px;">
+  <h1>Defina sua senha</h1>
+  <p class="subtitulo">Recrutamento Boali · esta senha será usada para entrar no painel</p>
+  <label for="input-nova-senha">Nova senha</label>
+  <input type="password" id="input-nova-senha" autocomplete="new-password" />
+  <label for="input-confirmar-senha">Confirme a senha</label>
+  <input type="password" id="input-confirmar-senha" autocomplete="new-password" />
+  <button id="botao-definir-senha">Salvar senha</button>
+  <div id="erro-senha"></div>
 </div>
 
 <div id="tela-painel">
@@ -219,9 +231,15 @@
     });
   }
 
-  function mostrarTelaLogin(mensagemErro) {
-    document.getElementById('tela-login').style.display = 'block';
+  function esconderTodasTelas() {
+    document.getElementById('tela-login').style.display = 'none';
+    document.getElementById('tela-definir-senha').style.display = 'none';
     document.getElementById('tela-painel').style.display = 'none';
+  }
+
+  function mostrarTelaLogin(mensagemErro) {
+    esconderTodasTelas();
+    document.getElementById('tela-login').style.display = 'block';
     var erro = document.getElementById('erro-login');
     if (mensagemErro) {
       erro.textContent = mensagemErro;
@@ -231,9 +249,50 @@
     }
   }
 
+  function mostrarTelaDefinirSenha(mensagemErro) {
+    esconderTodasTelas();
+    document.getElementById('tela-definir-senha').style.display = 'block';
+    var erro = document.getElementById('erro-senha');
+    if (mensagemErro) {
+      erro.textContent = mensagemErro;
+      erro.style.display = 'block';
+    } else {
+      erro.style.display = 'none';
+    }
+  }
+
   function mostrarTelaPainel() {
-    document.getElementById('tela-login').style.display = 'none';
+    esconderTodasTelas();
     document.getElementById('tela-painel').style.display = 'block';
+  }
+
+  function lerTokensDaUrl() {
+    var hash = window.location.hash.replace(/^#/, '');
+    var params = new URLSearchParams(hash);
+    var accessToken = params.get('access_token');
+    var refreshToken = params.get('refresh_token');
+    var tipo = params.get('type');
+    if (!accessToken) return null;
+    return { accessToken: accessToken, refreshToken: refreshToken, tipo: tipo };
+  }
+
+  function definirNovaSenha(accessToken, novaSenha) {
+    return fetch(SUPABASE_URL + '/auth/v1/user', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: 'Bearer ' + accessToken,
+      },
+      body: JSON.stringify({ password: novaSenha }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) {
+          throw new Error(corpo.error_description || corpo.msg || 'Não foi possível salvar a senha.');
+        }
+        return corpo;
+      });
+    });
   }
 
   function carregarPainel() {
@@ -263,7 +322,46 @@
 
   document.getElementById('botao-sair').addEventListener('click', sair);
 
-  if (localStorage.getItem(CHAVE_ACCESS)) {
+  document.getElementById('botao-definir-senha').addEventListener('click', function () {
+    var tokens = window.liviaTokensRecuperacao;
+    var novaSenha = document.getElementById('input-nova-senha').value;
+    var confirmarSenha = document.getElementById('input-confirmar-senha').value;
+    var botao = document.getElementById('botao-definir-senha');
+
+    if (!tokens) {
+      mostrarTelaDefinirSenha('Link inválido ou expirado. Peça um novo link de redefinição.');
+      return;
+    }
+    if (novaSenha.length < 6) {
+      mostrarTelaDefinirSenha('A senha precisa ter pelo menos 6 caracteres.');
+      return;
+    }
+    if (novaSenha !== confirmarSenha) {
+      mostrarTelaDefinirSenha('As senhas não coincidem.');
+      return;
+    }
+
+    botao.disabled = true;
+    definirNovaSenha(tokens.accessToken, novaSenha)
+      .then(function () {
+        localStorage.setItem(CHAVE_ACCESS, tokens.accessToken);
+        if (tokens.refreshToken) localStorage.setItem(CHAVE_REFRESH, tokens.refreshToken);
+        carregarPainel();
+      })
+      .catch(function (erro) {
+        mostrarTelaDefinirSenha(erro.message);
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  var tokensDaUrl = lerTokensDaUrl();
+  if (tokensDaUrl && (tokensDaUrl.tipo === 'recovery' || tokensDaUrl.tipo === 'invite' || tokensDaUrl.tipo === 'signup')) {
+    window.liviaTokensRecuperacao = tokensDaUrl;
+    history.replaceState(null, '', window.location.pathname);
+    mostrarTelaDefinirSenha();
+  } else if (localStorage.getItem(CHAVE_ACCESS)) {
     carregarPainel();
   } else {
     mostrarTelaLogin();
