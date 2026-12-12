@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Painel Lívia (Boali)</title>
+<title>Painel Recrutamento (Boali)</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -74,12 +74,45 @@
   }
   .resultado-vazio { color: #888; font-size: 0.85rem; text-align: center; padding: 20px 0; }
   #tela-painel { display: none; }
+  button.pequeno { padding: 6px 10px; font-size: 0.78rem; margin: 0 4px 0 0; }
+  button.perigo { background: #b91c1c; }
+  .sobreposicao {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.4);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 10;
+  }
+  .sobreposicao.aberta { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  select {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border: 1px solid #d0d0d5;
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+  }
+  #erro-modal-editar { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
 </style>
 </head>
 <body>
 
 <div id="tela-login" class="cartao" style="max-width: 360px; margin-top: 40px;">
-  <h1>Painel Lívia</h1>
+  <h1>Painel Recrutamento</h1>
   <p class="subtitulo">Recrutamento Boali · faça login para ver os candidatos</p>
   <label for="input-email">E-mail</label>
   <input type="email" id="input-email" autocomplete="username" />
@@ -103,7 +136,7 @@
 <div id="tela-painel">
   <header>
     <div>
-      <h1>Painel Lívia — Candidatos</h1>
+      <h1>Painel Recrutamento — Candidatos</h1>
       <p class="subtitulo">Boali · triagem automática de atendentes via WhatsApp</p>
     </div>
     <button class="secundario" id="botao-sair">Sair</button>
@@ -117,11 +150,79 @@
   <div class="cartao">
     <table>
       <thead>
-        <tr><th>Nome</th><th>Telefone</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th></tr>
+        <tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th><th>Ações</th></tr>
       </thead>
       <tbody id="corpo-tabela"></tbody>
     </table>
     <p id="tabela-vazia" class="resultado-vazio" style="display:none;">Nenhum candidato registrado ainda.</p>
+  </div>
+</div>
+
+<div id="sobreposicao-editar" class="sobreposicao">
+  <div class="modal">
+    <h2>Editar candidato</h2>
+    <p class="subtitulo">Altere os campos e salve.</p>
+
+    <label for="editar-nome">Nome</label>
+    <input type="text" id="editar-nome" />
+
+    <label for="editar-telefone">Telefone</label>
+    <input type="text" id="editar-telefone" />
+
+    <label for="editar-cidade">Cidade</label>
+    <input type="text" id="editar-cidade" />
+
+    <label for="editar-etapa">Etapa</label>
+    <select id="editar-etapa">
+      <option value="consentimento">Em andamento (consentimento)</option>
+      <option value="cidade">Em andamento (cidade)</option>
+      <option value="fastfood">Em andamento (fast food)</option>
+      <option value="atendimento">Em andamento (atendimento)</option>
+      <option value="aprovado">Aprovado</option>
+      <option value="reprovado">Reprovado</option>
+      <option value="humano">Com atendente humano</option>
+      <option value="encerrado">Encerrado (sem resposta)</option>
+    </select>
+
+    <label for="editar-exp-fastfood">Experiência em fast food</label>
+    <select id="editar-exp-fastfood">
+      <option value="">—</option>
+      <option value="sim">Sim</option>
+      <option value="nao">Não</option>
+      <option value="incerto">Incerto</option>
+    </select>
+
+    <label for="editar-exp-fastfood-detalhe">Detalhe (fast food)</label>
+    <input type="text" id="editar-exp-fastfood-detalhe" />
+
+    <label for="editar-exp-atendimento">Experiência em atendimento</label>
+    <select id="editar-exp-atendimento">
+      <option value="">—</option>
+      <option value="sim">Sim</option>
+      <option value="nao">Não</option>
+      <option value="incerto">Incerto</option>
+    </select>
+
+    <label for="editar-exp-atendimento-detalhe">Detalhe (atendimento)</label>
+    <input type="text" id="editar-exp-atendimento-detalhe" />
+
+    <label for="editar-origem">Origem</label>
+    <input type="text" id="editar-origem" />
+
+    <div id="erro-modal-editar"></div>
+
+    <button id="botao-salvar-edicao">Salvar</button>
+    <button class="secundario" id="botao-cancelar-edicao">Cancelar</button>
+  </div>
+</div>
+
+<div id="sobreposicao-excluir" class="sobreposicao">
+  <div class="modal" style="max-width: 360px;">
+    <h2>Excluir candidato</h2>
+    <p class="subtitulo" id="texto-confirmar-excluir"></p>
+    <div id="erro-modal-excluir" style="color:#c0392b;font-size:0.85rem;margin-top:8px;display:none;"></div>
+    <button class="perigo" id="botao-confirmar-excluir">Excluir</button>
+    <button class="secundario" id="botao-cancelar-excluir">Cancelar</button>
   </div>
 </div>
 
@@ -189,6 +290,87 @@
     });
   }
 
+  var candidatosAtuais = [];
+  var idEmEdicao = null;
+  var idParaExcluir = null;
+
+  function patchCandidato(id, patch) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(FUNCTION_URL, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + accessToken,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ id: id, patch: patch }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar.');
+        return corpo;
+      });
+    });
+  }
+
+  function excluirCandidatoNaApi(id) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(FUNCTION_URL, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + accessToken,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ id: id }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao excluir.');
+        return corpo;
+      });
+    });
+  }
+
+  function abrirModalEditar(id) {
+    var candidato = candidatosAtuais.filter(function (c) { return c.id === id; })[0];
+    if (!candidato) return;
+    idEmEdicao = id;
+    document.getElementById('editar-nome').value = candidato.nome || '';
+    document.getElementById('editar-telefone').value = candidato.telefone || '';
+    document.getElementById('editar-cidade').value = candidato.cidade || '';
+    document.getElementById('editar-etapa').value = candidato.etapa || 'consentimento';
+    document.getElementById('editar-exp-fastfood').value = candidato.exp_fastfood || '';
+    document.getElementById('editar-exp-fastfood-detalhe').value = candidato.exp_fastfood_detalhe || '';
+    document.getElementById('editar-exp-atendimento').value = candidato.exp_atendimento || '';
+    document.getElementById('editar-exp-atendimento-detalhe').value = candidato.exp_atendimento_detalhe || '';
+    document.getElementById('editar-origem').value = candidato.origem || '';
+    var erro = document.getElementById('erro-modal-editar');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-editar').classList.add('aberta');
+  }
+
+  function fecharModalEditar() {
+    idEmEdicao = null;
+    document.getElementById('sobreposicao-editar').classList.remove('aberta');
+  }
+
+  function abrirModalExcluir(id) {
+    var candidato = candidatosAtuais.filter(function (c) { return c.id === id; })[0];
+    if (!candidato) return;
+    idParaExcluir = id;
+    document.getElementById('texto-confirmar-excluir').textContent =
+      'Tem certeza que deseja excluir ' + (candidato.nome || candidato.telefone) + '? Essa ação não pode ser desfeita.';
+    var erro = document.getElementById('erro-modal-excluir');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-excluir').classList.add('aberta');
+  }
+
+  function fecharModalExcluir() {
+    idParaExcluir = null;
+    document.getElementById('sobreposicao-excluir').classList.remove('aberta');
+  }
+
   function escapeHtml(valor) {
     var div = document.createElement('div');
     div.textContent = valor == null ? '' : String(valor);
@@ -200,6 +382,7 @@
   }
 
   function renderizarTabela(candidatos) {
+    candidatosAtuais = candidatos;
     var corpo = document.getElementById('corpo-tabela');
     var vazio = document.getElementById('tabela-vazia');
     corpo.innerHTML = '';
@@ -226,10 +409,27 @@
       tr.innerHTML =
         '<td>' + escapeHtml(c.nome || '(sem nome)') + '</td>' +
         '<td>' + escapeHtml(c.telefone) + '</td>' +
+        '<td>' + escapeHtml(c.cidade || '—') + '</td>' +
         '<td><span class="badge" style="background:' + cor + '">' + escapeHtml(c.etapa_rotulo || c.etapa) + '</span></td>' +
         '<td>' + escapeHtml(experiencia) + '</td>' +
         '<td>' + escapeHtml(c.origem || '—') + '</td>' +
-        '<td>' + formatarData(c.atualizado_em) + '</td>';
+        '<td>' + formatarData(c.atualizado_em) + '</td>' +
+        '<td></td>';
+      var tdAcoes = tr.lastChild;
+      var botaoEditar = document.createElement('button');
+      botaoEditar.className = 'pequeno secundario';
+      botaoEditar.textContent = 'Editar';
+      botaoEditar.addEventListener('click', (function (id) {
+        return function () { abrirModalEditar(id); };
+      })(c.id));
+      var botaoExcluir = document.createElement('button');
+      botaoExcluir.className = 'pequeno perigo';
+      botaoExcluir.textContent = 'Excluir';
+      botaoExcluir.addEventListener('click', (function (id) {
+        return function () { abrirModalExcluir(id); };
+      })(c.id));
+      tdAcoes.appendChild(botaoEditar);
+      tdAcoes.appendChild(botaoExcluir);
       corpo.appendChild(tr);
     });
   }
@@ -300,7 +500,7 @@
 
   function carregarPainel() {
     mostrarTelaPainel();
-    buscarCandidatos()
+    return buscarCandidatos()
       .then(renderizarTabela)
       .catch(function (erro) {
         sair();
@@ -353,6 +553,60 @@
       })
       .catch(function (erro) {
         mostrarTelaDefinirSenha(erro.message);
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-cancelar-edicao').addEventListener('click', fecharModalEditar);
+
+  document.getElementById('botao-salvar-edicao').addEventListener('click', function () {
+    if (!idEmEdicao) return;
+    var botao = document.getElementById('botao-salvar-edicao');
+    var erro = document.getElementById('erro-modal-editar');
+    var patch = {
+      nome: document.getElementById('editar-nome').value.trim(),
+      telefone: document.getElementById('editar-telefone').value.trim(),
+      cidade: document.getElementById('editar-cidade').value.trim(),
+      etapa: document.getElementById('editar-etapa').value,
+      exp_fastfood: document.getElementById('editar-exp-fastfood').value,
+      exp_fastfood_detalhe: document.getElementById('editar-exp-fastfood-detalhe').value.trim(),
+      exp_atendimento: document.getElementById('editar-exp-atendimento').value,
+      exp_atendimento_detalhe: document.getElementById('editar-exp-atendimento-detalhe').value.trim(),
+      origem: document.getElementById('editar-origem').value.trim(),
+    };
+    botao.disabled = true;
+    patchCandidato(idEmEdicao, patch)
+      .then(function () {
+        fecharModalEditar();
+        return carregarPainel();
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-cancelar-excluir').addEventListener('click', fecharModalExcluir);
+
+  document.getElementById('botao-confirmar-excluir').addEventListener('click', function () {
+    if (!idParaExcluir) return;
+    var botao = document.getElementById('botao-confirmar-excluir');
+    var erro = document.getElementById('erro-modal-excluir');
+    var id = idParaExcluir;
+    botao.disabled = true;
+    excluirCandidatoNaApi(id)
+      .then(function () {
+        fecharModalExcluir();
+        return carregarPainel();
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
       })
       .finally(function () {
         botao.disabled = false;
