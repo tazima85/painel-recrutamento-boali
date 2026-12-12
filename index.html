@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Painel Lívia (Boali)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 16px;
+    max-width: 900px;
+    margin-inline: auto;
+    background: #f5f5f7;
+    color: #1c1c1e;
+  }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  p.subtitulo { color: #666; font-size: 0.85rem; margin: 0 0 20px; }
+  .cartao {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; margin-top: 10px; }
+  input {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border: 1px solid #d0d0d5;
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+  }
+  button {
+    display: inline-block;
+    margin: 12px 4px 0 0;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    border: none;
+    border-radius: 8px;
+    background: #15803d;
+    color: #fff;
+    cursor: pointer;
+  }
+  button.secundario { background: #e4e4e8; color: #1c1c1e; }
+  button:active { opacity: 0.8; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #erro-login { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  .resumo-kpis { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 16px; }
+  .resumo-kpis .item { flex: 1 1 140px; background: #faf7f5; border-radius: 8px; padding: 8px 10px; }
+  .resumo-kpis .item .rotulo { font-size: 0.7rem; color: #888; text-transform: uppercase; }
+  .resumo-kpis .item .valor { font-size: 1.1rem; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; }
+  th {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #888;
+  }
+  tr:last-child td { border-bottom: none; }
+  .badge {
+    color: #fff;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .resultado-vazio { color: #888; font-size: 0.85rem; text-align: center; padding: 20px 0; }
+  #tela-painel { display: none; }
+</style>
+</head>
+<body>
+
+<div id="tela-login" class="cartao" style="max-width: 360px; margin-top: 40px;">
+  <h1>Painel Lívia</h1>
+  <p class="subtitulo">Recrutamento Boali · faça login para ver os candidatos</p>
+  <label for="input-email">E-mail</label>
+  <input type="email" id="input-email" autocomplete="username" />
+  <label for="input-senha">Senha</label>
+  <input type="password" id="input-senha" autocomplete="current-password" />
+  <button id="botao-entrar">Entrar</button>
+  <div id="erro-login"></div>
+</div>
+
+<div id="tela-painel">
+  <header>
+    <div>
+      <h1>Painel Lívia — Candidatos</h1>
+      <p class="subtitulo">Boali · triagem automática de atendentes via WhatsApp</p>
+    </div>
+    <button class="secundario" id="botao-sair">Sair</button>
+  </header>
+
+  <div class="resumo-kpis">
+    <div class="item"><div class="rotulo">Total de contatos</div><div class="valor" id="kpi-total">—</div></div>
+    <div class="item"><div class="rotulo">Aprovados</div><div class="valor" id="kpi-aprovados">—</div></div>
+  </div>
+
+  <div class="cartao">
+    <table>
+      <thead>
+        <tr><th>Nome</th><th>Telefone</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th></tr>
+      </thead>
+      <tbody id="corpo-tabela"></tbody>
+    </table>
+    <p id="tabela-vazia" class="resultado-vazio" style="display:none;">Nenhum candidato registrado ainda.</p>
+  </div>
+</div>
+
+<script>
+  // A publishable key NÃO é um segredo — é a chave feita pra ficar embutida em
+  // front-ends (o próprio Supabase diz "pode ser compartilhada publicamente"),
+  // só identifica o projeto; quem autentica de verdade é o login (email/senha)
+  // via Supabase Auth, validado pela Edge Function a cada chamada (restrita a
+  // um e-mail específico, não a qualquer usuário autenticado do projeto).
+  var SUPABASE_URL = 'https://blseinmfyovbwpovfegf.supabase.co';
+  var SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_b9KaTDdygPhZ8gtW4_YScg_uJ2r2Fum';
+  var FUNCTION_URL = SUPABASE_URL + '/functions/v1/painel';
+
+  var CHAVE_ACCESS = 'liviaPainelAccessToken';
+  var CHAVE_REFRESH = 'liviaPainelRefreshToken';
+
+  var ROTULO_COR = {
+    aprovado: '#15803d',
+    reprovado: '#b91c1c',
+    humano: '#b45309',
+    encerrado: '#6b7280',
+    consentimento: '#1d4ed8',
+    fastfood: '#1d4ed8',
+    atendimento: '#1d4ed8',
+  };
+
+  function fazerLogin(email, senha) {
+    return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ email: email, password: senha }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok || !corpo.access_token) {
+          throw new Error(corpo.error_description || corpo.msg || 'Login inválido.');
+        }
+        localStorage.setItem(CHAVE_ACCESS, corpo.access_token);
+        localStorage.setItem(CHAVE_REFRESH, corpo.refresh_token);
+      });
+    });
+  }
+
+  function sair() {
+    localStorage.removeItem(CHAVE_ACCESS);
+    localStorage.removeItem(CHAVE_REFRESH);
+    mostrarTelaLogin();
+  }
+
+  function buscarCandidatos() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(FUNCTION_URL, {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar candidatos.');
+        return corpo.candidatos || [];
+      });
+    });
+  }
+
+  function escapeHtml(valor) {
+    var div = document.createElement('div');
+    div.textContent = valor == null ? '' : String(valor);
+    return div.innerHTML;
+  }
+
+  function formatarData(iso) {
+    return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  }
+
+  function renderizarTabela(candidatos) {
+    var corpo = document.getElementById('corpo-tabela');
+    var vazio = document.getElementById('tabela-vazia');
+    corpo.innerHTML = '';
+
+    document.getElementById('kpi-total').textContent = candidatos.length;
+    document.getElementById('kpi-aprovados').textContent = candidatos.filter(function (c) {
+      return c.etapa === 'aprovado';
+    }).length;
+
+    if (candidatos.length === 0) {
+      vazio.style.display = 'block';
+      return;
+    }
+    vazio.style.display = 'none';
+
+    candidatos.forEach(function (c) {
+      var cor = ROTULO_COR[c.etapa] || '#6b7280';
+      var detalhes = [];
+      if (c.exp_fastfood === 'sim') detalhes.push('fast food');
+      if (c.exp_atendimento === 'sim') detalhes.push('atendimento');
+      var experiencia = detalhes.length > 0 ? detalhes.join(' + ') : '—';
+
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(c.nome || '(sem nome)') + '</td>' +
+        '<td>' + escapeHtml(c.telefone) + '</td>' +
+        '<td><span class="badge" style="background:' + cor + '">' + escapeHtml(c.etapa_rotulo || c.etapa) + '</span></td>' +
+        '<td>' + escapeHtml(experiencia) + '</td>' +
+        '<td>' + escapeHtml(c.origem || '—') + '</td>' +
+        '<td>' + formatarData(c.atualizado_em) + '</td>';
+      corpo.appendChild(tr);
+    });
+  }
+
+  function mostrarTelaLogin(mensagemErro) {
+    document.getElementById('tela-login').style.display = 'block';
+    document.getElementById('tela-painel').style.display = 'none';
+    var erro = document.getElementById('erro-login');
+    if (mensagemErro) {
+      erro.textContent = mensagemErro;
+      erro.style.display = 'block';
+    } else {
+      erro.style.display = 'none';
+    }
+  }
+
+  function mostrarTelaPainel() {
+    document.getElementById('tela-login').style.display = 'none';
+    document.getElementById('tela-painel').style.display = 'block';
+  }
+
+  function carregarPainel() {
+    mostrarTelaPainel();
+    buscarCandidatos()
+      .then(renderizarTabela)
+      .catch(function (erro) {
+        sair();
+        mostrarTelaLogin(erro.message);
+      });
+  }
+
+  document.getElementById('botao-entrar').addEventListener('click', function () {
+    var email = document.getElementById('input-email').value.trim();
+    var senha = document.getElementById('input-senha').value;
+    var botao = document.getElementById('botao-entrar');
+    botao.disabled = true;
+    fazerLogin(email, senha)
+      .then(carregarPainel)
+      .catch(function (erro) {
+        mostrarTelaLogin(erro.message);
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-sair').addEventListener('click', sair);
+
+  if (localStorage.getItem(CHAVE_ACCESS)) {
+    carregarPainel();
+  } else {
+    mostrarTelaLogin();
+  }
+</script>
+</body>
+</html>
