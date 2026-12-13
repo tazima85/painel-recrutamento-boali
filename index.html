@@ -107,6 +107,32 @@
     font-family: inherit;
   }
   #erro-modal-editar { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
+  .erro-modal { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
+  .abas-nav {
+    display: flex;
+    gap: 4px;
+    margin: 4px 0 18px;
+    border-bottom: 1px solid #e4e4e8;
+  }
+  .aba-botao {
+    background: none;
+    border: none;
+    padding: 10px 6px;
+    margin: 0 16px 0 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #888;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+  }
+  .aba-botao.ativa { color: #15803d; border-bottom-color: #15803d; }
+  .aba-conteudo { display: none; }
+  .aba-conteudo.ativa { display: block; }
+  .aba-cabecalho { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+  body.pagina-larga { max-width: 1100px; }
+  #calendario-container { margin-top: 4px; }
+  .fc { font-family: inherit; }
 </style>
 </head>
 <body>
@@ -136,25 +162,59 @@
 <div id="tela-painel">
   <header>
     <div>
-      <h1>Painel Recrutamento — Candidatos</h1>
+      <h1>Painel Recrutamento</h1>
       <p class="subtitulo">Boali · triagem automática de atendentes via WhatsApp</p>
     </div>
     <button class="secundario" id="botao-sair">Sair</button>
   </header>
 
-  <div class="resumo-kpis">
-    <div class="item"><div class="rotulo">Total de contatos</div><div class="valor" id="kpi-total">—</div></div>
-    <div class="item"><div class="rotulo">Aprovados</div><div class="valor" id="kpi-aprovados">—</div></div>
+  <div class="abas-nav">
+    <button class="aba-botao ativa" id="aba-botao-candidatos">Candidatos</button>
+    <button class="aba-botao" id="aba-botao-vagas">Vagas</button>
+    <button class="aba-botao" id="aba-botao-calendario">Calendário</button>
   </div>
 
-  <div class="cartao">
-    <table>
-      <thead>
-        <tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th><th>Ações</th></tr>
-      </thead>
-      <tbody id="corpo-tabela"></tbody>
-    </table>
-    <p id="tabela-vazia" class="resultado-vazio" style="display:none;">Nenhum candidato registrado ainda.</p>
+  <div id="aba-candidatos" class="aba-conteudo ativa">
+    <div class="resumo-kpis">
+      <div class="item"><div class="rotulo">Total de contatos</div><div class="valor" id="kpi-total">—</div></div>
+      <div class="item"><div class="rotulo">Aprovados</div><div class="valor" id="kpi-aprovados">—</div></div>
+    </div>
+
+    <div class="cartao">
+      <table>
+        <thead>
+          <tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th><th>Ações</th></tr>
+        </thead>
+        <tbody id="corpo-tabela"></tbody>
+      </table>
+      <p id="tabela-vazia" class="resultado-vazio" style="display:none;">Nenhum candidato registrado ainda.</p>
+    </div>
+  </div>
+
+  <div id="aba-vagas" class="aba-conteudo">
+    <div class="aba-cabecalho">
+      <p class="subtitulo" style="margin:0;">Vagas disponíveis cadastradas</p>
+      <button id="botao-nova-vaga">+ Nova vaga</button>
+    </div>
+    <div class="cartao">
+      <table>
+        <thead>
+          <tr><th>Empresa</th><th>Cidade</th><th>Telefone de contato</th><th>Status</th><th>Ações</th></tr>
+        </thead>
+        <tbody id="corpo-tabela-vagas"></tbody>
+      </table>
+      <p id="tabela-vagas-vazia" class="resultado-vazio" style="display:none;">Nenhuma vaga cadastrada ainda.</p>
+    </div>
+  </div>
+
+  <div id="aba-calendario" class="aba-conteudo">
+    <div class="aba-cabecalho">
+      <p class="subtitulo" style="margin:0;">Janelas de horário para entrevistas presenciais</p>
+      <button id="botao-novo-horario">+ Novo horário</button>
+    </div>
+    <div class="cartao">
+      <div id="calendario-container"></div>
+    </div>
   </div>
 </div>
 
@@ -218,7 +278,7 @@
 
 <div id="sobreposicao-excluir" class="sobreposicao">
   <div class="modal" style="max-width: 360px;">
-    <h2>Excluir candidato</h2>
+    <h2>Excluir</h2>
     <p class="subtitulo" id="texto-confirmar-excluir"></p>
     <div id="erro-modal-excluir" style="color:#c0392b;font-size:0.85rem;margin-top:8px;display:none;"></div>
     <button class="perigo" id="botao-confirmar-excluir">Excluir</button>
@@ -226,6 +286,63 @@
   </div>
 </div>
 
+<div id="sobreposicao-vaga" class="sobreposicao">
+  <div class="modal">
+    <h2 id="titulo-modal-vaga">Nova vaga</h2>
+
+    <label for="vaga-empresa">Empresa</label>
+    <input type="text" id="vaga-empresa" />
+
+    <label for="vaga-cidade">Cidade</label>
+    <input type="text" id="vaga-cidade" />
+
+    <label for="vaga-telefone">Telefone de contato</label>
+    <input type="text" id="vaga-telefone" />
+
+    <label for="vaga-status">Status</label>
+    <select id="vaga-status">
+      <option value="aberta">Aberta</option>
+      <option value="pausada">Pausada</option>
+      <option value="fechada">Fechada</option>
+    </select>
+
+    <div id="erro-modal-vaga" class="erro-modal"></div>
+
+    <button id="botao-salvar-vaga">Salvar</button>
+    <button class="secundario" id="botao-cancelar-vaga">Cancelar</button>
+    <button class="perigo" id="botao-excluir-vaga" style="display:none;">Excluir</button>
+  </div>
+</div>
+
+<div id="sobreposicao-janela" class="sobreposicao">
+  <div class="modal">
+    <h2 id="titulo-modal-janela">Novo horário</h2>
+
+    <label for="janela-data">Data</label>
+    <input type="date" id="janela-data" />
+
+    <label for="janela-hora-inicio">Início</label>
+    <input type="time" id="janela-hora-inicio" />
+
+    <label for="janela-hora-fim">Fim</label>
+    <input type="time" id="janela-hora-fim" />
+
+    <label for="janela-entrevistador">Entrevistador(a)</label>
+    <input type="text" id="janela-entrevistador" />
+
+    <label for="janela-local">Local</label>
+    <input type="text" id="janela-local" />
+
+    <div id="erro-modal-janela" class="erro-modal"></div>
+
+    <button id="botao-salvar-janela">Salvar</button>
+    <button class="secundario" id="botao-cancelar-janela">Cancelar</button>
+    <button class="perigo" id="botao-excluir-janela" style="display:none;">Excluir</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6/locales-all.global.min.js"></script>
 <script>
   // A chave "anon" NÃO é um segredo — é a chave feita pra ficar embutida em
   // front-ends (o próprio Supabase diz "pode ser compartilhada publicamente"),
@@ -251,6 +368,13 @@
     fastfood: '#1d4ed8',
     atendimento: '#1d4ed8',
   };
+
+  var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
+  var STATUS_VAGA_ROTULO = { aberta: 'Aberta', pausada: 'Pausada', fechada: 'Fechada' };
+
+  function urlRecurso(recurso) {
+    return FUNCTION_URL + '?recurso=' + recurso;
+  }
 
   function fazerLogin(email, senha) {
     return fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
@@ -292,7 +416,13 @@
 
   var candidatosAtuais = [];
   var idEmEdicao = null;
-  var idParaExcluir = null;
+  var vagasAtuais = [];
+  var idVagaEmEdicao = null;
+  var janelasAtuais = [];
+  var idJanelaEmEdicao = null;
+  var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
+  var abaAtual = 'candidatos';
+  var calendarioInstancia = null;
 
   function patchCandidato(id, patch) {
     var accessToken = localStorage.getItem(CHAVE_ACCESS);
@@ -330,6 +460,122 @@
     });
   }
 
+  function buscarVagas() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(urlRecurso('vagas'), {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar vagas.');
+        return corpo.vagas || [];
+      });
+    });
+  }
+
+  function criarVagaApi(dados) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('vagas'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify(dados),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao criar vaga.');
+        return corpo;
+      });
+    });
+  }
+
+  function patchVaga(id, patch) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('vagas'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id, patch: patch }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar vaga.');
+        return corpo;
+      });
+    });
+  }
+
+  function excluirVagaApi(id) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('vagas'), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao excluir vaga.');
+        return corpo;
+      });
+    });
+  }
+
+  function buscarJanelas() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(urlRecurso('janelas'), {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar horários.');
+        return corpo.janelas || [];
+      });
+    });
+  }
+
+  function criarJanelaApi(dados) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('janelas'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify(dados),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao criar horário.');
+        return corpo;
+      });
+    });
+  }
+
+  function patchJanela(id, patch) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('janelas'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id, patch: patch }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar horário.');
+        return corpo;
+      });
+    });
+  }
+
+  function excluirJanelaApi(id) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('janelas'), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao excluir horário.');
+        return corpo;
+      });
+    });
+  }
+
   function abrirModalEditar(id) {
     var candidato = candidatosAtuais.filter(function (c) { return c.id === id; })[0];
     if (!candidato) return;
@@ -354,12 +600,10 @@
     document.getElementById('sobreposicao-editar').classList.remove('aberta');
   }
 
-  function abrirModalExcluir(id) {
-    var candidato = candidatosAtuais.filter(function (c) { return c.id === id; })[0];
-    if (!candidato) return;
-    idParaExcluir = id;
+  function abrirModalExcluir(tipo, id, nomeExibicao) {
+    exclusaoPendente = { tipo: tipo, id: id };
     document.getElementById('texto-confirmar-excluir').textContent =
-      'Tem certeza que deseja excluir ' + (candidato.nome || candidato.telefone) + '? Essa ação não pode ser desfeita.';
+      'Tem certeza que deseja excluir ' + nomeExibicao + '? Essa ação não pode ser desfeita.';
     var erro = document.getElementById('erro-modal-excluir');
     erro.style.display = 'none';
     erro.textContent = '';
@@ -367,7 +611,7 @@
   }
 
   function fecharModalExcluir() {
-    idParaExcluir = null;
+    exclusaoPendente = null;
     document.getElementById('sobreposicao-excluir').classList.remove('aberta');
   }
 
@@ -425,13 +669,195 @@
       var botaoExcluir = document.createElement('button');
       botaoExcluir.className = 'pequeno perigo';
       botaoExcluir.textContent = 'Excluir';
-      botaoExcluir.addEventListener('click', (function (id) {
-        return function () { abrirModalExcluir(id); };
-      })(c.id));
+      botaoExcluir.addEventListener('click', (function (id, nome) {
+        return function () { abrirModalExcluir('candidato', id, nome); };
+      })(c.id, c.nome || c.telefone));
       tdAcoes.appendChild(botaoEditar);
       tdAcoes.appendChild(botaoExcluir);
       corpo.appendChild(tr);
     });
+  }
+
+  function renderizarTabelaVagas(vagas) {
+    vagasAtuais = vagas;
+    var corpo = document.getElementById('corpo-tabela-vagas');
+    var vazio = document.getElementById('tabela-vagas-vazia');
+    corpo.innerHTML = '';
+
+    if (vagas.length === 0) {
+      vazio.style.display = 'block';
+      return;
+    }
+    vazio.style.display = 'none';
+
+    vagas.forEach(function (v) {
+      var cor = STATUS_VAGA_COR[v.status] || '#6b7280';
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(v.empresa) + '</td>' +
+        '<td>' + escapeHtml(v.cidade) + '</td>' +
+        '<td>' + escapeHtml(v.telefone_contato) + '</td>' +
+        '<td><span class="badge" style="background:' + cor + '">' + escapeHtml(STATUS_VAGA_ROTULO[v.status] || v.status) + '</span></td>' +
+        '<td></td>';
+      var tdAcoes = tr.lastChild;
+      var botaoEditar = document.createElement('button');
+      botaoEditar.className = 'pequeno secundario';
+      botaoEditar.textContent = 'Editar';
+      botaoEditar.addEventListener('click', (function (id) {
+        return function () { abrirModalVaga(id); };
+      })(v.id));
+      var botaoExcluir = document.createElement('button');
+      botaoExcluir.className = 'pequeno perigo';
+      botaoExcluir.textContent = 'Excluir';
+      botaoExcluir.addEventListener('click', (function (id, nome) {
+        return function () { abrirModalExcluir('vaga', id, nome); };
+      })(v.id, v.empresa));
+      tdAcoes.appendChild(botaoEditar);
+      tdAcoes.appendChild(botaoExcluir);
+      corpo.appendChild(tr);
+    });
+  }
+
+  function abrirModalVaga(id) {
+    idVagaEmEdicao = id || null;
+    var botaoExcluir = document.getElementById('botao-excluir-vaga');
+    if (id) {
+      var vaga = vagasAtuais.filter(function (v) { return v.id === id; })[0];
+      if (!vaga) return;
+      document.getElementById('titulo-modal-vaga').textContent = 'Editar vaga';
+      document.getElementById('vaga-empresa').value = vaga.empresa || '';
+      document.getElementById('vaga-cidade').value = vaga.cidade || '';
+      document.getElementById('vaga-telefone').value = vaga.telefone_contato || '';
+      document.getElementById('vaga-status').value = vaga.status || 'aberta';
+      botaoExcluir.style.display = 'inline-block';
+    } else {
+      document.getElementById('titulo-modal-vaga').textContent = 'Nova vaga';
+      document.getElementById('vaga-empresa').value = '';
+      document.getElementById('vaga-cidade').value = '';
+      document.getElementById('vaga-telefone').value = '';
+      document.getElementById('vaga-status').value = 'aberta';
+      botaoExcluir.style.display = 'none';
+    }
+    var erro = document.getElementById('erro-modal-vaga');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-vaga').classList.add('aberta');
+  }
+
+  function fecharModalVaga() {
+    idVagaEmEdicao = null;
+    document.getElementById('sobreposicao-vaga').classList.remove('aberta');
+  }
+
+  function formatarHora(valor) {
+    return valor ? valor.slice(0, 5) : '';
+  }
+
+  function somarUmaHora(hhmm) {
+    var partes = hhmm.split(':');
+    var hora = (parseInt(partes[0], 10) + 1) % 24;
+    return (hora < 10 ? '0' : '') + hora + ':' + partes[1];
+  }
+
+  function abrirModalJanelaNova(dataStr, allDay) {
+    idJanelaEmEdicao = null;
+    document.getElementById('titulo-modal-janela').textContent = 'Novo horário';
+    document.getElementById('janela-data').value = dataStr.slice(0, 10);
+    if (!allDay && dataStr.length > 10) {
+      var hora = dataStr.slice(11, 16);
+      document.getElementById('janela-hora-inicio').value = hora;
+      document.getElementById('janela-hora-fim').value = somarUmaHora(hora);
+    } else {
+      document.getElementById('janela-hora-inicio').value = '';
+      document.getElementById('janela-hora-fim').value = '';
+    }
+    document.getElementById('janela-entrevistador').value = '';
+    document.getElementById('janela-local').value = '';
+    document.getElementById('botao-excluir-janela').style.display = 'none';
+    var erro = document.getElementById('erro-modal-janela');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-janela').classList.add('aberta');
+  }
+
+  function abrirModalJanelaEditar(id) {
+    var janela = janelasAtuais.filter(function (j) { return j.id === id; })[0];
+    if (!janela) return;
+    idJanelaEmEdicao = id;
+    document.getElementById('titulo-modal-janela').textContent = 'Editar horário';
+    document.getElementById('janela-data').value = janela.data;
+    document.getElementById('janela-hora-inicio').value = formatarHora(janela.hora_inicio);
+    document.getElementById('janela-hora-fim').value = formatarHora(janela.hora_fim);
+    document.getElementById('janela-entrevistador').value = janela.entrevistador || '';
+    document.getElementById('janela-local').value = janela.local || '';
+    document.getElementById('botao-excluir-janela').style.display = 'inline-block';
+    var erro = document.getElementById('erro-modal-janela');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-janela').classList.add('aberta');
+  }
+
+  function fecharModalJanela() {
+    idJanelaEmEdicao = null;
+    document.getElementById('sobreposicao-janela').classList.remove('aberta');
+  }
+
+  function garantirCalendario() {
+    if (calendarioInstancia) return calendarioInstancia;
+    var elemento = document.getElementById('calendario-container');
+    calendarioInstancia = new FullCalendar.Calendar(elemento, {
+      initialView: 'dayGridMonth',
+      locale: 'pt-br',
+      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+      height: 650,
+      slotMinTime: '07:00:00',
+      slotMaxTime: '21:00:00',
+      nowIndicator: true,
+      events: [],
+      dateClick: function (info) { abrirModalJanelaNova(info.dateStr, info.allDay); },
+      eventClick: function (info) { abrirModalJanelaEditar(info.event.id); },
+    });
+    calendarioInstancia.render();
+    return calendarioInstancia;
+  }
+
+  function renderizarCalendario(janelas) {
+    janelasAtuais = janelas;
+    var calendario = garantirCalendario();
+    calendario.removeAllEventSources();
+    calendario.addEventSource(janelas.map(function (j) {
+      return {
+        id: j.id,
+        title: j.entrevistador + ' — ' + j.local,
+        start: j.data + 'T' + formatarHora(j.hora_inicio),
+        end: j.data + 'T' + formatarHora(j.hora_fim),
+        color: '#1d4ed8',
+      };
+    }));
+  }
+
+  function tratarErroSessao(erro) {
+    sair();
+    mostrarTelaLogin(erro.message);
+  }
+
+  function carregarAba(nome) {
+    if (nome === 'vagas') return buscarVagas().then(renderizarTabelaVagas).catch(tratarErroSessao);
+    if (nome === 'calendario') return buscarJanelas().then(renderizarCalendario).catch(tratarErroSessao);
+    return buscarCandidatos().then(renderizarTabela).catch(tratarErroSessao);
+  }
+
+  function mostrarAba(nome) {
+    abaAtual = nome;
+    ['candidatos', 'vagas', 'calendario'].forEach(function (outro) {
+      document.getElementById('aba-' + outro).classList.toggle('ativa', outro === nome);
+      document.getElementById('aba-botao-' + outro).classList.toggle('ativa', outro === nome);
+    });
+    document.body.classList.toggle('pagina-larga', nome === 'calendario');
+    if (nome === 'calendario') {
+      setTimeout(function () { garantirCalendario().updateSize(); }, 0);
+    }
+    return carregarAba(nome);
   }
 
   function esconderTodasTelas() {
@@ -500,12 +926,7 @@
 
   function carregarPainel() {
     mostrarTelaPainel();
-    return buscarCandidatos()
-      .then(renderizarTabela)
-      .catch(function (erro) {
-        sair();
-        mostrarTelaLogin(erro.message);
-      });
+    return mostrarAba('candidatos');
   }
 
   document.getElementById('botao-entrar').addEventListener('click', function () {
@@ -594,15 +1015,19 @@
   document.getElementById('botao-cancelar-excluir').addEventListener('click', fecharModalExcluir);
 
   document.getElementById('botao-confirmar-excluir').addEventListener('click', function () {
-    if (!idParaExcluir) return;
+    if (!exclusaoPendente) return;
     var botao = document.getElementById('botao-confirmar-excluir');
     var erro = document.getElementById('erro-modal-excluir');
-    var id = idParaExcluir;
+    var pendente = exclusaoPendente;
+    var chamada =
+      pendente.tipo === 'candidato' ? excluirCandidatoNaApi(pendente.id) :
+      pendente.tipo === 'vaga' ? excluirVagaApi(pendente.id) :
+      excluirJanelaApi(pendente.id);
     botao.disabled = true;
-    excluirCandidatoNaApi(id)
+    chamada
       .then(function () {
         fecharModalExcluir();
-        return carregarPainel();
+        return carregarAba(abaAtual);
       })
       .catch(function (e) {
         erro.textContent = e.message;
@@ -611,6 +1036,102 @@
       .finally(function () {
         botao.disabled = false;
       });
+  });
+
+  document.getElementById('aba-botao-candidatos').addEventListener('click', function () { mostrarAba('candidatos'); });
+  document.getElementById('aba-botao-vagas').addEventListener('click', function () { mostrarAba('vagas'); });
+  document.getElementById('aba-botao-calendario').addEventListener('click', function () { mostrarAba('calendario'); });
+
+  document.getElementById('botao-nova-vaga').addEventListener('click', function () { abrirModalVaga(null); });
+  document.getElementById('botao-cancelar-vaga').addEventListener('click', fecharModalVaga);
+
+  document.getElementById('botao-salvar-vaga').addEventListener('click', function () {
+    var botao = document.getElementById('botao-salvar-vaga');
+    var erro = document.getElementById('erro-modal-vaga');
+    var dados = {
+      empresa: document.getElementById('vaga-empresa').value.trim(),
+      cidade: document.getElementById('vaga-cidade').value.trim(),
+      telefone_contato: document.getElementById('vaga-telefone').value.trim(),
+      status: document.getElementById('vaga-status').value,
+    };
+    if (!dados.empresa || !dados.cidade || !dados.telefone_contato) {
+      erro.textContent = 'Preencha empresa, cidade e telefone de contato.';
+      erro.style.display = 'block';
+      return;
+    }
+    botao.disabled = true;
+    var chamada = idVagaEmEdicao ? patchVaga(idVagaEmEdicao, dados) : criarVagaApi(dados);
+    chamada
+      .then(function () {
+        fecharModalVaga();
+        return carregarAba('vagas');
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-excluir-vaga').addEventListener('click', function () {
+    if (!idVagaEmEdicao) return;
+    var vaga = vagasAtuais.filter(function (v) { return v.id === idVagaEmEdicao; })[0];
+    var id = idVagaEmEdicao;
+    fecharModalVaga();
+    abrirModalExcluir('vaga', id, vaga ? vaga.empresa : 'esta vaga');
+  });
+
+  document.getElementById('botao-novo-horario').addEventListener('click', function () {
+    var hoje = new Date();
+    var iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
+    abrirModalJanelaNova(iso, true);
+  });
+  document.getElementById('botao-cancelar-janela').addEventListener('click', fecharModalJanela);
+
+  document.getElementById('botao-salvar-janela').addEventListener('click', function () {
+    var botao = document.getElementById('botao-salvar-janela');
+    var erro = document.getElementById('erro-modal-janela');
+    var dados = {
+      data: document.getElementById('janela-data').value,
+      hora_inicio: document.getElementById('janela-hora-inicio').value,
+      hora_fim: document.getElementById('janela-hora-fim').value,
+      entrevistador: document.getElementById('janela-entrevistador').value.trim(),
+      local: document.getElementById('janela-local').value.trim(),
+    };
+    if (!dados.data || !dados.hora_inicio || !dados.hora_fim || !dados.entrevistador || !dados.local) {
+      erro.textContent = 'Preencha data, horário, entrevistador(a) e local.';
+      erro.style.display = 'block';
+      return;
+    }
+    if (dados.hora_fim <= dados.hora_inicio) {
+      erro.textContent = 'O horário final precisa ser depois do horário inicial.';
+      erro.style.display = 'block';
+      return;
+    }
+    botao.disabled = true;
+    var chamada = idJanelaEmEdicao ? patchJanela(idJanelaEmEdicao, dados) : criarJanelaApi(dados);
+    chamada
+      .then(function () {
+        fecharModalJanela();
+        return carregarAba('calendario');
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-excluir-janela').addEventListener('click', function () {
+    if (!idJanelaEmEdicao) return;
+    var janela = janelasAtuais.filter(function (j) { return j.id === idJanelaEmEdicao; })[0];
+    var id = idJanelaEmEdicao;
+    fecharModalJanela();
+    abrirModalExcluir('janela', id, janela ? (janela.entrevistador + ' em ' + janela.data) : 'este horário');
   });
 
   var tokensDaUrl = lerTokensDaUrl();
