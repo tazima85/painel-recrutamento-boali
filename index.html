@@ -183,7 +183,7 @@
     <div class="cartao">
       <table>
         <thead>
-          <tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th><th>Ações</th></tr>
+          <tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th>Vaga</th><th>Avaliação</th><th>Experiência</th><th>Origem</th><th>Atualizado</th><th>Ações</th></tr>
         </thead>
         <tbody id="corpo-tabela"></tbody>
       </table>
@@ -210,7 +210,12 @@
   <div id="aba-calendario" class="aba-conteudo">
     <div class="aba-cabecalho">
       <p class="subtitulo" style="margin:0;">Janelas de horário para entrevistas presenciais</p>
-      <button id="botao-novo-horario">+ Novo horário</button>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="filtro-vaga-calendario" style="width:auto; min-width:180px;">
+          <option value="">Todas as vagas</option>
+        </select>
+        <button id="botao-novo-horario">+ Novo horário</button>
+      </div>
     </div>
     <div class="cartao">
       <div id="calendario-container"></div>
@@ -236,12 +241,15 @@
     <select id="editar-etapa">
       <option value="consentimento">Em andamento (consentimento)</option>
       <option value="cidade">Em andamento (cidade)</option>
+      <option value="banco_talentos">Aguardando resposta (banco de currículos)</option>
       <option value="fastfood">Em andamento (fast food)</option>
       <option value="atendimento">Em andamento (atendimento)</option>
       <option value="aprovado">Aprovado</option>
       <option value="reprovado">Reprovado</option>
       <option value="humano">Com atendente humano</option>
       <option value="encerrado">Encerrado (sem resposta)</option>
+      <option value="sem_vaga">Sem vaga na região</option>
+      <option value="banco_recusado">Não quis ficar no banco de currículos</option>
     </select>
 
     <label for="editar-exp-fastfood">Experiência em fast food</label>
@@ -327,6 +335,11 @@
     <label for="janela-hora-fim">Fim</label>
     <input type="time" id="janela-hora-fim" />
 
+    <label for="janela-vaga">Vaga (opcional)</label>
+    <select id="janela-vaga">
+      <option value="">— Nenhuma vaga associada —</option>
+    </select>
+
     <label for="janela-entrevistador">Entrevistador(a)</label>
     <input type="text" id="janela-entrevistador" />
 
@@ -365,8 +378,12 @@
     humano: '#b45309',
     encerrado: '#6b7280',
     consentimento: '#1d4ed8',
+    cidade: '#1d4ed8',
+    banco_talentos: '#b45309',
     fastfood: '#1d4ed8',
     atendimento: '#1d4ed8',
+    sem_vaga: '#6b7280',
+    banco_recusado: '#6b7280',
   };
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
@@ -654,6 +671,7 @@
         '<td>' + escapeHtml(c.nome || '(sem nome)') + '</td>' +
         '<td>' + escapeHtml(c.telefone) + '</td>' +
         '<td>' + escapeHtml(c.cidade || '—') + '</td>' +
+        '<td>' + escapeHtml(c.vaga_empresa || (c.banco_talentos ? 'Banco de currículos' : '—')) + '</td>' +
         '<td><span class="badge" style="background:' + cor + '">' + escapeHtml(c.etapa_rotulo || c.etapa) + '</span></td>' +
         '<td>' + escapeHtml(experiencia) + '</td>' +
         '<td>' + escapeHtml(c.origem || '—') + '</td>' +
@@ -771,6 +789,7 @@
       document.getElementById('janela-hora-inicio').value = '';
       document.getElementById('janela-hora-fim').value = '';
     }
+    document.getElementById('janela-vaga').value = document.getElementById('filtro-vaga-calendario').value || '';
     document.getElementById('janela-entrevistador').value = '';
     document.getElementById('janela-local').value = '';
     document.getElementById('botao-excluir-janela').style.display = 'none';
@@ -788,6 +807,7 @@
     document.getElementById('janela-data').value = janela.data;
     document.getElementById('janela-hora-inicio').value = formatarHora(janela.hora_inicio);
     document.getElementById('janela-hora-fim').value = formatarHora(janela.hora_fim);
+    document.getElementById('janela-vaga').value = janela.vaga_id || '';
     document.getElementById('janela-entrevistador').value = janela.entrevistador || '';
     document.getElementById('janela-local').value = janela.local || '';
     document.getElementById('botao-excluir-janela').style.display = 'inline-block';
@@ -821,19 +841,58 @@
     return calendarioInstancia;
   }
 
-  function renderizarCalendario(janelas) {
-    janelasAtuais = janelas;
-    var calendario = garantirCalendario();
-    calendario.removeAllEventSources();
-    calendario.addEventSource(janelas.map(function (j) {
+  function rotuloVaga(v) {
+    return v.empresa + ' — ' + v.cidade + (v.status !== 'aberta' ? ' (' + (STATUS_VAGA_ROTULO[v.status] || v.status) + ')' : '');
+  }
+
+  function popularSelectsDeVaga() {
+    var selectJanela = document.getElementById('janela-vaga');
+    var valorAtualJanela = selectJanela.value;
+    selectJanela.innerHTML = '<option value="">— Nenhuma vaga associada —</option>';
+    vagasAtuais.forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = rotuloVaga(v);
+      selectJanela.appendChild(opt);
+    });
+    selectJanela.value = valorAtualJanela;
+
+    var selectFiltro = document.getElementById('filtro-vaga-calendario');
+    var valorAtualFiltro = selectFiltro.value;
+    selectFiltro.innerHTML = '<option value="">Todas as vagas</option>';
+    vagasAtuais.forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = rotuloVaga(v);
+      selectFiltro.appendChild(opt);
+    });
+    selectFiltro.value = valorAtualFiltro;
+  }
+
+  function eventosDeJanelas(janelas) {
+    return janelas.map(function (j) {
+      var vaga = vagasAtuais.filter(function (v) { return v.id === j.vaga_id; })[0];
       return {
         id: j.id,
-        title: j.entrevistador + ' — ' + j.local,
+        title: (vaga ? vaga.empresa + ' · ' : '') + j.entrevistador + ' — ' + j.local,
         start: j.data + 'T' + formatarHora(j.hora_inicio),
         end: j.data + 'T' + formatarHora(j.hora_fim),
         color: '#1d4ed8',
       };
-    }));
+    });
+  }
+
+  function aplicarFiltroCalendario() {
+    var filtro = document.getElementById('filtro-vaga-calendario').value;
+    var filtradas = filtro ? janelasAtuais.filter(function (j) { return j.vaga_id === filtro; }) : janelasAtuais;
+    var calendario = garantirCalendario();
+    calendario.removeAllEventSources();
+    calendario.addEventSource(eventosDeJanelas(filtradas));
+  }
+
+  function renderizarCalendario(janelas) {
+    janelasAtuais = janelas;
+    aplicarFiltroCalendario();
   }
 
   function tratarErroSessao(erro) {
@@ -843,7 +902,15 @@
 
   function carregarAba(nome) {
     if (nome === 'vagas') return buscarVagas().then(renderizarTabelaVagas).catch(tratarErroSessao);
-    if (nome === 'calendario') return buscarJanelas().then(renderizarCalendario).catch(tratarErroSessao);
+    if (nome === 'calendario') {
+      return Promise.all([buscarVagas(), buscarJanelas()])
+        .then(function (resultados) {
+          vagasAtuais = resultados[0];
+          popularSelectsDeVaga();
+          renderizarCalendario(resultados[1]);
+        })
+        .catch(tratarErroSessao);
+    }
     return buscarCandidatos().then(renderizarTabela).catch(tratarErroSessao);
   }
 
@@ -1089,6 +1156,7 @@
     abrirModalJanelaNova(iso, true);
   });
   document.getElementById('botao-cancelar-janela').addEventListener('click', fecharModalJanela);
+  document.getElementById('filtro-vaga-calendario').addEventListener('change', aplicarFiltroCalendario);
 
   document.getElementById('botao-salvar-janela').addEventListener('click', function () {
     var botao = document.getElementById('botao-salvar-janela');
@@ -1097,6 +1165,7 @@
       data: document.getElementById('janela-data').value,
       hora_inicio: document.getElementById('janela-hora-inicio').value,
       hora_fim: document.getElementById('janela-hora-fim').value,
+      vaga_id: document.getElementById('janela-vaga').value,
       entrevistador: document.getElementById('janela-entrevistador').value.trim(),
       local: document.getElementById('janela-local').value.trim(),
     };
