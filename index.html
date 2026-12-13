@@ -244,6 +244,7 @@
       <option value="banco_talentos">Aguardando resposta (banco de currículos)</option>
       <option value="fastfood">Em andamento (fast food)</option>
       <option value="atendimento">Em andamento (atendimento)</option>
+      <option value="escolaridade">Em andamento (escolaridade)</option>
       <option value="aprovado">Aprovado</option>
       <option value="reprovado">Reprovado</option>
       <option value="humano">Com atendente humano</option>
@@ -273,6 +274,14 @@
 
     <label for="editar-exp-atendimento-detalhe">Detalhe (atendimento)</label>
     <input type="text" id="editar-exp-atendimento-detalhe" />
+
+    <label for="editar-exp-ensino-medio">Ensino médio completo</label>
+    <select id="editar-exp-ensino-medio">
+      <option value="">—</option>
+      <option value="sim">Sim</option>
+      <option value="nao">Não</option>
+      <option value="incerto">Incerto</option>
+    </select>
 
     <label for="editar-origem">Origem</label>
     <input type="text" id="editar-origem" />
@@ -382,6 +391,7 @@
     banco_talentos: '#b45309',
     fastfood: '#1d4ed8',
     atendimento: '#1d4ed8',
+    escolaridade: '#1d4ed8',
     sem_vaga: '#6b7280',
     banco_recusado: '#6b7280',
   };
@@ -605,6 +615,7 @@
     document.getElementById('editar-exp-fastfood-detalhe').value = candidato.exp_fastfood_detalhe || '';
     document.getElementById('editar-exp-atendimento').value = candidato.exp_atendimento || '';
     document.getElementById('editar-exp-atendimento-detalhe').value = candidato.exp_atendimento_detalhe || '';
+    document.getElementById('editar-exp-ensino-medio').value = candidato.exp_ensino_medio || '';
     document.getElementById('editar-origem').value = candidato.origem || '';
     var erro = document.getElementById('erro-modal-editar');
     erro.style.display = 'none';
@@ -664,6 +675,8 @@
       var detalhes = [];
       if (c.exp_fastfood === 'sim') detalhes.push('fast food');
       if (c.exp_atendimento === 'sim') detalhes.push('atendimento');
+      if (c.exp_ensino_medio === 'sim') detalhes.push('ensino médio');
+      else if (c.exp_ensino_medio === 'nao') detalhes.push('sem ensino médio');
       var experiencia = detalhes.length > 0 ? detalhes.join(' + ') : '—';
 
       var tr = document.createElement('tr');
@@ -1062,6 +1075,7 @@
       exp_fastfood_detalhe: document.getElementById('editar-exp-fastfood-detalhe').value.trim(),
       exp_atendimento: document.getElementById('editar-exp-atendimento').value,
       exp_atendimento_detalhe: document.getElementById('editar-exp-atendimento-detalhe').value.trim(),
+      exp_ensino_medio: document.getElementById('editar-exp-ensino-medio').value,
       origem: document.getElementById('editar-origem').value.trim(),
     };
     botao.disabled = true;
