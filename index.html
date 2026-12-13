@@ -363,6 +363,33 @@
   </div>
 </div>
 
+<div id="sobreposicao-entrevista" class="sobreposicao">
+  <div class="modal">
+    <h2>Editar entrevista</h2>
+    <p class="subtitulo" id="entrevista-candidato-info"></p>
+
+    <label for="entrevista-data">Data</label>
+    <input type="date" id="entrevista-data" />
+
+    <label for="entrevista-hora-inicio">Início</label>
+    <input type="time" id="entrevista-hora-inicio" />
+
+    <label for="entrevista-hora-fim">Fim</label>
+    <input type="time" id="entrevista-hora-fim" />
+
+    <label for="entrevista-entrevistador">Entrevistador(a)</label>
+    <input type="text" id="entrevista-entrevistador" />
+
+    <label for="entrevista-local">Local</label>
+    <input type="text" id="entrevista-local" />
+
+    <div id="erro-modal-entrevista" class="erro-modal"></div>
+
+    <button id="botao-salvar-entrevista">Salvar</button>
+    <button class="secundario" id="botao-cancelar-entrevista">Cancelar</button>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6/index.global.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6/locales/pt-br.global.min.js"></script>
 <script>
@@ -448,6 +475,7 @@
   var janelasAtuais = [];
   var entrevistasAtuais = [];
   var idJanelaEmEdicao = null;
+  var idEntrevistaEmEdicao = null;
   var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
   var abaAtual = 'candidatos';
   var calendarioInstancia = null;
@@ -852,6 +880,28 @@
     document.getElementById('sobreposicao-janela').classList.remove('aberta');
   }
 
+  function abrirModalEntrevistaEditar(id) {
+    var entrevista = entrevistasAtuais.filter(function (e) { return e.id === id; })[0];
+    if (!entrevista) return;
+    idEntrevistaEmEdicao = id;
+    document.getElementById('entrevista-candidato-info').textContent =
+      (entrevista.nome || '(sem nome)') + ' - ' + entrevista.telefone;
+    document.getElementById('entrevista-data').value = entrevista.entrevista_data;
+    document.getElementById('entrevista-hora-inicio').value = formatarHora(entrevista.entrevista_hora_inicio);
+    document.getElementById('entrevista-hora-fim').value = formatarHora(entrevista.entrevista_hora_fim);
+    document.getElementById('entrevista-entrevistador').value = entrevista.entrevista_entrevistador || '';
+    document.getElementById('entrevista-local').value = entrevista.entrevista_local || '';
+    var erro = document.getElementById('erro-modal-entrevista');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-entrevista').classList.add('aberta');
+  }
+
+  function fecharModalEntrevista() {
+    idEntrevistaEmEdicao = null;
+    document.getElementById('sobreposicao-entrevista').classList.remove('aberta');
+  }
+
   function garantirCalendario() {
     if (calendarioInstancia) return calendarioInstancia;
     var elemento = document.getElementById('calendario-container');
@@ -867,7 +917,12 @@
       dateClick: function (info) { abrirModalJanelaNova(info.dateStr, info.allDay); },
       eventClick: function (info) {
         var ehJanela = janelasAtuais.some(function (j) { return j.id === info.event.id; });
-        if (ehJanela) abrirModalJanelaEditar(info.event.id);
+        if (ehJanela) {
+          abrirModalJanelaEditar(info.event.id);
+          return;
+        }
+        var ehEntrevista = entrevistasAtuais.some(function (e) { return e.id === info.event.id; });
+        if (ehEntrevista) abrirModalEntrevistaEditar(info.event.id);
       },
     });
     calendarioInstancia.render();
@@ -1252,6 +1307,45 @@
     var id = idJanelaEmEdicao;
     fecharModalJanela();
     abrirModalExcluir('janela', id, janela ? (janela.entrevistador + ' em ' + janela.data) : 'este horário');
+  });
+
+  document.getElementById('botao-cancelar-entrevista').addEventListener('click', fecharModalEntrevista);
+
+  document.getElementById('botao-salvar-entrevista').addEventListener('click', function () {
+    if (!idEntrevistaEmEdicao) return;
+    var botao = document.getElementById('botao-salvar-entrevista');
+    var erro = document.getElementById('erro-modal-entrevista');
+    var patch = {
+      entrevista_data: document.getElementById('entrevista-data').value,
+      entrevista_hora_inicio: document.getElementById('entrevista-hora-inicio').value,
+      entrevista_hora_fim: document.getElementById('entrevista-hora-fim').value,
+      entrevista_entrevistador: document.getElementById('entrevista-entrevistador').value.trim(),
+      entrevista_local: document.getElementById('entrevista-local').value.trim(),
+    };
+    if (!patch.entrevista_data || !patch.entrevista_hora_inicio || !patch.entrevista_hora_fim ||
+        !patch.entrevista_entrevistador || !patch.entrevista_local) {
+      erro.textContent = 'Preencha data, horário, entrevistador(a) e local.';
+      erro.style.display = 'block';
+      return;
+    }
+    if (patch.entrevista_hora_fim <= patch.entrevista_hora_inicio) {
+      erro.textContent = 'O horário final precisa ser depois do horário inicial.';
+      erro.style.display = 'block';
+      return;
+    }
+    botao.disabled = true;
+    patchCandidato(idEntrevistaEmEdicao, patch)
+      .then(function () {
+        fecharModalEntrevista();
+        return carregarAba('calendario');
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
   });
 
   var tokensDaUrl = lerTokensDaUrl();
