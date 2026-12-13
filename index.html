@@ -446,6 +446,7 @@
   var vagasAtuais = [];
   var idVagaEmEdicao = null;
   var janelasAtuais = [];
+  var entrevistasAtuais = [];
   var idJanelaEmEdicao = null;
   var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
   var abaAtual = 'candidatos';
@@ -585,6 +586,22 @@
       return resposta.json().then(function (corpo) {
         if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar horário.');
         return corpo;
+      });
+    });
+  }
+
+  function buscarEntrevistas() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(urlRecurso('entrevistas'), {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar entrevistas agendadas.');
+        return corpo.entrevistas || [];
       });
     });
   }
@@ -848,7 +865,10 @@
       nowIndicator: true,
       events: [],
       dateClick: function (info) { abrirModalJanelaNova(info.dateStr, info.allDay); },
-      eventClick: function (info) { abrirModalJanelaEditar(info.event.id); },
+      eventClick: function (info) {
+        var ehJanela = janelasAtuais.some(function (j) { return j.id === info.event.id; });
+        if (ehJanela) abrirModalJanelaEditar(info.event.id);
+      },
     });
     calendarioInstancia.render();
     return calendarioInstancia;
@@ -895,16 +915,33 @@
     });
   }
 
-  function aplicarFiltroCalendario() {
-    var filtro = document.getElementById('filtro-vaga-calendario').value;
-    var filtradas = filtro ? janelasAtuais.filter(function (j) { return j.vaga_id === filtro; }) : janelasAtuais;
-    var calendario = garantirCalendario();
-    calendario.removeAllEventSources();
-    calendario.addEventSource(eventosDeJanelas(filtradas));
+  function eventosDeEntrevistas(entrevistas) {
+    return entrevistas.map(function (e) {
+      return {
+        id: e.id,
+        title: 'Entrevista: ' + (e.nome || '(sem nome)') + ' - ' + e.telefone,
+        start: e.entrevista_data + 'T' + formatarHora(e.entrevista_hora_inicio),
+        end: e.entrevista_data + 'T' + formatarHora(e.entrevista_hora_fim),
+        color: '#15803d',
+      };
+    });
   }
 
-  function renderizarCalendario(janelas) {
+  function aplicarFiltroCalendario() {
+    var filtro = document.getElementById('filtro-vaga-calendario').value;
+    var janelasFiltradas = filtro ? janelasAtuais.filter(function (j) { return j.vaga_id === filtro; }) : janelasAtuais;
+    var entrevistasFiltradas = filtro
+      ? entrevistasAtuais.filter(function (e) { return e.vaga_id === filtro; })
+      : entrevistasAtuais;
+    var calendario = garantirCalendario();
+    calendario.removeAllEventSources();
+    calendario.addEventSource(eventosDeJanelas(janelasFiltradas));
+    calendario.addEventSource(eventosDeEntrevistas(entrevistasFiltradas));
+  }
+
+  function renderizarCalendario(janelas, entrevistas) {
     janelasAtuais = janelas;
+    entrevistasAtuais = entrevistas;
     aplicarFiltroCalendario();
   }
 
@@ -916,11 +953,11 @@
   function carregarAba(nome) {
     if (nome === 'vagas') return buscarVagas().then(renderizarTabelaVagas).catch(tratarErroSessao);
     if (nome === 'calendario') {
-      return Promise.all([buscarVagas(), buscarJanelas()])
+      return Promise.all([buscarVagas(), buscarJanelas(), buscarEntrevistas()])
         .then(function (resultados) {
           vagasAtuais = resultados[0];
           popularSelectsDeVaga();
-          renderizarCalendario(resultados[1]);
+          renderizarCalendario(resultados[1], resultados[2]);
         })
         .catch(tratarErroSessao);
     }
