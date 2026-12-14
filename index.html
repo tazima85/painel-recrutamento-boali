@@ -46,6 +46,7 @@
     cursor: pointer;
   }
   button.secundario { background: #e4e4e8; color: #1c1c1e; }
+  button.pausada { background: #b91c1c; }
   button:active { opacity: 0.8; }
   button:disabled { opacity: 0.5; cursor: default; }
   #erro-login, #erro-senha { color: #c0392b; font-size: 0.85rem; margin-top: 8px; display: none; }
@@ -165,7 +166,10 @@
       <h1>Painel Recrutamento</h1>
       <p class="subtitulo">Boali · triagem automática de atendentes via WhatsApp</p>
     </div>
-    <button class="secundario" id="botao-sair">Sair</button>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button id="botao-livia-status">Lívia: —</button>
+      <button class="secundario" id="botao-sair">Sair</button>
+    </div>
   </header>
 
   <div class="abas-nav">
@@ -479,6 +483,7 @@
   var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
   var abaAtual = 'candidatos';
   var calendarioInstancia = null;
+  var liviaAtiva = true;
 
   function patchCandidato(id, patch) {
     var accessToken = localStorage.getItem(CHAVE_ACCESS);
@@ -630,6 +635,36 @@
       return resposta.json().then(function (corpo) {
         if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar entrevistas agendadas.');
         return corpo.entrevistas || [];
+      });
+    });
+  }
+
+  function buscarConfiguracoes() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(urlRecurso('configuracoes'), {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar configurações.');
+        return corpo.livia_ativa !== false;
+      });
+    });
+  }
+
+  function patchConfiguracoes(patch) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('configuracoes'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ patch: patch }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar configurações.');
+        return corpo;
       });
     });
   }
@@ -1096,8 +1131,18 @@
     });
   }
 
+  function renderizarStatusLivia() {
+    var botao = document.getElementById('botao-livia-status');
+    botao.textContent = liviaAtiva ? 'Lívia: Ativa' : 'Lívia: Pausada';
+    botao.classList.toggle('pausada', !liviaAtiva);
+  }
+
   function carregarPainel() {
     mostrarTelaPainel();
+    buscarConfiguracoes().then(function (ativa) {
+      liviaAtiva = ativa;
+      renderizarStatusLivia();
+    }).catch(tratarErroSessao);
     return mostrarAba('candidatos');
   }
 
@@ -1117,6 +1162,23 @@
   });
 
   document.getElementById('botao-sair').addEventListener('click', sair);
+
+  document.getElementById('botao-livia-status').addEventListener('click', function () {
+    var botao = document.getElementById('botao-livia-status');
+    var novoValor = !liviaAtiva;
+    botao.disabled = true;
+    patchConfiguracoes({ livia_ativa: novoValor })
+      .then(function () {
+        liviaAtiva = novoValor;
+        renderizarStatusLivia();
+      })
+      .catch(function (erro) {
+        alert(erro.message);
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
 
   document.getElementById('botao-definir-senha').addEventListener('click', function () {
     var tokens = window.liviaTokensRecuperacao;
