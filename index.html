@@ -278,6 +278,11 @@
     <label for="editar-cidade">Cidade</label>
     <input type="text" id="editar-cidade" />
 
+    <label for="editar-vaga">Vaga</label>
+    <select id="editar-vaga">
+      <option value="">— Nenhuma vaga associada —</option>
+    </select>
+
     <label for="editar-etapa">Etapa</label>
     <select id="editar-etapa">
       <option value="consentimento">Em andamento (consentimento)</option>
@@ -820,6 +825,13 @@
     var erro = document.getElementById('erro-modal-editar');
     erro.style.display = 'none';
     erro.textContent = '';
+    popularSelectEditarVaga(candidato.vaga_id);
+    buscarVagas()
+      .then(function (vagas) {
+        vagasAtuais = vagas;
+        popularSelectEditarVaga(candidato.vaga_id);
+      })
+      .catch(function () {});
     document.getElementById('sobreposicao-editar').classList.add('aberta');
   }
 
@@ -1179,6 +1191,18 @@
     return v.empresa + ' — ' + v.cidade + (v.status !== 'aberta' ? ' (' + (STATUS_VAGA_ROTULO[v.status] || v.status) + ')' : '');
   }
 
+  function popularSelectEditarVaga(vagaIdSelecionada) {
+    var select = document.getElementById('editar-vaga');
+    select.innerHTML = '<option value="">— Nenhuma vaga associada —</option>';
+    vagasAtuais.forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v.id;
+      opt.textContent = rotuloVaga(v);
+      select.appendChild(opt);
+    });
+    select.value = vagaIdSelecionada || '';
+  }
+
   function popularSelectsDeVaga() {
     var selectJanela = document.getElementById('janela-vaga');
     var valorAtualJanela = selectJanela.value;
@@ -1435,6 +1459,7 @@
       nome: document.getElementById('editar-nome').value.trim(),
       telefone: document.getElementById('editar-telefone').value.trim(),
       cidade: document.getElementById('editar-cidade').value.trim(),
+      vaga_id: document.getElementById('editar-vaga').value || null,
       etapa: document.getElementById('editar-etapa').value,
       exp_fastfood: document.getElementById('editar-exp-fastfood').value,
       exp_fastfood_detalhe: document.getElementById('editar-exp-fastfood-detalhe').value.trim(),
