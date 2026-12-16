@@ -34,6 +34,16 @@
     background: #fff;
     font-family: inherit;
   }
+  textarea {
+    width: 100%;
+    padding: 10px;
+    font-size: 1rem;
+    border: 1px solid #d0d0d5;
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+    resize: vertical;
+  }
   button {
     display: inline-block;
     margin: 12px 4px 0 0;
@@ -300,6 +310,21 @@
   </div>
 </div>
 
+<div id="sobreposicao-conversar" class="sobreposicao">
+  <div class="modal">
+    <h2>Retomar conversa</h2>
+    <p class="subtitulo" id="texto-conversar-candidato"></p>
+
+    <label for="conversar-orientacao">Por onde a Lívia deve retomar?</label>
+    <textarea id="conversar-orientacao" rows="4" placeholder="Ex.: pergunta se ela ainda tem interesse e repete a pergunta sobre o ensino médio"></textarea>
+
+    <div id="erro-modal-conversar" class="erro-modal"></div>
+
+    <button id="botao-enviar-conversar">Enviar</button>
+    <button class="secundario" id="botao-cancelar-conversar">Cancelar</button>
+  </div>
+</div>
+
 <div id="sobreposicao-excluir" class="sobreposicao">
   <div class="modal" style="max-width: 360px;">
     <h2>Excluir</h2>
@@ -486,6 +511,7 @@
   var entrevistasAtuais = [];
   var idJanelaEmEdicao = null;
   var idEntrevistaEmEdicao = null;
+  var idEmConversa = null;
   var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
   var abaAtual = 'candidatos';
   var calendarioInstancia = null;
@@ -504,6 +530,24 @@
     }).then(function (resposta) {
       return resposta.json().then(function (corpo) {
         if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar.');
+        return corpo;
+      });
+    });
+  }
+
+  function retomarConversaNaApi(id, orientacao) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('conversar'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + accessToken,
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+      },
+      body: JSON.stringify({ id: id, orientacao: orientacao }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao retomar a conversa.');
         return corpo;
       });
     });
@@ -714,6 +758,25 @@
     document.getElementById('sobreposicao-editar').classList.remove('aberta');
   }
 
+  function abrirModalConversar(id) {
+    var candidato = candidatosAtuais.filter(function (c) { return c.id === id; })[0];
+    if (!candidato) return;
+    idEmConversa = id;
+    document.getElementById('texto-conversar-candidato').textContent =
+      'Diga por onde a Lívia deve retomar a conversa com ' + (candidato.nome || candidato.telefone) +
+      '. A mensagem é enviada agora mesmo pelo WhatsApp.';
+    document.getElementById('conversar-orientacao').value = '';
+    var erro = document.getElementById('erro-modal-conversar');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-conversar').classList.add('aberta');
+  }
+
+  function fecharModalConversar() {
+    idEmConversa = null;
+    document.getElementById('sobreposicao-conversar').classList.remove('aberta');
+  }
+
   function abrirModalExcluir(tipo, id, nomeExibicao) {
     exclusaoPendente = { tipo: tipo, id: id };
     document.getElementById('texto-confirmar-excluir').textContent =
@@ -777,6 +840,12 @@
         '<td>' + formatarData(c.atualizado_em) + '</td>' +
         '<td></td>';
       var tdAcoes = tr.lastChild;
+      var botaoConversar = document.createElement('button');
+      botaoConversar.className = 'pequeno secundario';
+      botaoConversar.textContent = 'Conversar';
+      botaoConversar.addEventListener('click', (function (id) {
+        return function () { abrirModalConversar(id); };
+      })(c.id));
       var botaoEditar = document.createElement('button');
       botaoEditar.className = 'pequeno secundario';
       botaoEditar.textContent = 'Editar';
@@ -789,6 +858,7 @@
       botaoExcluir.addEventListener('click', (function (id, nome) {
         return function () { abrirModalExcluir('candidato', id, nome); };
       })(c.id, c.nome || c.telefone));
+      tdAcoes.appendChild(botaoConversar);
       tdAcoes.appendChild(botaoEditar);
       tdAcoes.appendChild(botaoExcluir);
       corpo.appendChild(tr);
@@ -1242,6 +1312,34 @@
     patchCandidato(idEmEdicao, patch)
       .then(function () {
         fecharModalEditar();
+        return carregarPainel();
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-cancelar-conversar').addEventListener('click', fecharModalConversar);
+
+  document.getElementById('botao-enviar-conversar').addEventListener('click', function () {
+    if (!idEmConversa) return;
+    var botao = document.getElementById('botao-enviar-conversar');
+    var erro = document.getElementById('erro-modal-conversar');
+    var orientacao = document.getElementById('conversar-orientacao').value.trim();
+    if (!orientacao) {
+      erro.textContent = 'Escreva uma orientação para a Lívia.';
+      erro.style.display = 'block';
+      return;
+    }
+    botao.disabled = true;
+    erro.style.display = 'none';
+    retomarConversaNaApi(idEmConversa, orientacao)
+      .then(function () {
+        fecharModalConversar();
         return carregarPainel();
       })
       .catch(function (e) {
