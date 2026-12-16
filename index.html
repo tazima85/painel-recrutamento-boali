@@ -296,6 +296,7 @@
       <option value="aguardando_disponibilidade_entrevista">Aguardando disponibilidade p/ entrevista</option>
       <option value="entrevista_agendada">Entrevista agendada</option>
       <option value="entrevista_cancelada">Entrevista cancelada</option>
+      <option value="falta_entrevista">Faltou à entrevista</option>
       <option value="reprovado">Reprovado</option>
       <option value="humano">Com atendente humano</option>
       <option value="encerrado">Encerrado (sem resposta)</option>
@@ -501,11 +502,12 @@
     aguardando_disponibilidade_entrevista: '#b45309',
     entrevista_agendada: '#15803d',
     entrevista_cancelada: '#6b7280',
+    falta_entrevista: '#b91c1c',
   };
 
   var ETAPAS_FINAIS = [
     'aprovado', 'reprovado', 'entrevista_agendada', 'entrevista_cancelada',
-    'encerrado', 'sem_vaga', 'banco_recusado',
+    'falta_entrevista', 'encerrado', 'sem_vaga', 'banco_recusado',
   ];
 
   var RANK_ETAPA = {
@@ -520,11 +522,12 @@
     aguardando_disponibilidade_entrevista: 9,
     entrevista_agendada: 10,
     entrevista_cancelada: 11,
-    aprovado: 12,
-    reprovado: 13,
-    banco_recusado: 14,
-    sem_vaga: 15,
-    encerrado: 16,
+    falta_entrevista: 12,
+    aprovado: 13,
+    reprovado: 14,
+    banco_recusado: 15,
+    sem_vaga: 16,
+    encerrado: 17,
   };
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
