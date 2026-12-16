@@ -273,6 +273,7 @@
       <option value="aguardando_confirmacao_entrevista">Aguardando confirmar horário de entrevista</option>
       <option value="aguardando_disponibilidade_entrevista">Aguardando disponibilidade p/ entrevista</option>
       <option value="entrevista_agendada">Entrevista agendada</option>
+      <option value="entrevista_cancelada">Entrevista cancelada</option>
       <option value="reprovado">Reprovado</option>
       <option value="humano">Com atendente humano</option>
       <option value="encerrado">Encerrado (sem resposta)</option>
@@ -357,6 +358,9 @@
 
     <label for="vaga-telefone">Telefone de contato</label>
     <input type="text" id="vaga-telefone" />
+
+    <label for="vaga-endereco">Endereço</label>
+    <input type="text" id="vaga-endereco" placeholder="Rua, número, bairro, cidade" />
 
     <label for="vaga-status">Status</label>
     <select id="vaga-status">
@@ -474,6 +478,7 @@
     aguardando_confirmacao_entrevista: '#b45309',
     aguardando_disponibilidade_entrevista: '#b45309',
     entrevista_agendada: '#15803d',
+    entrevista_cancelada: '#6b7280',
   };
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
@@ -941,6 +946,7 @@
       document.getElementById('vaga-empresa').value = vaga.empresa || '';
       document.getElementById('vaga-cidade').value = vaga.cidade || '';
       document.getElementById('vaga-telefone').value = vaga.telefone_contato || '';
+      document.getElementById('vaga-endereco').value = vaga.endereco || '';
       document.getElementById('vaga-status').value = vaga.status || 'aberta';
       var escalasVaga = vaga.escalas || [];
       document.querySelectorAll('.vaga-escala').forEach(function (cb) {
@@ -952,6 +958,7 @@
       document.getElementById('vaga-empresa').value = '';
       document.getElementById('vaga-cidade').value = '';
       document.getElementById('vaga-telefone').value = '';
+      document.getElementById('vaga-endereco').value = '';
       document.getElementById('vaga-status').value = 'aberta';
       document.querySelectorAll('.vaga-escala').forEach(function (cb) { cb.checked = false; });
       botaoExcluir.style.display = 'none';
@@ -1422,6 +1429,7 @@
       empresa: document.getElementById('vaga-empresa').value.trim(),
       cidade: document.getElementById('vaga-cidade').value.trim(),
       telefone_contato: document.getElementById('vaga-telefone').value.trim(),
+      endereco: document.getElementById('vaga-endereco').value.trim(),
       status: document.getElementById('vaga-status').value,
       escalas: Array.prototype.map.call(document.querySelectorAll('.vaga-escala:checked'), function (cb) { return cb.value; }),
     };
