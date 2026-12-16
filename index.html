@@ -202,6 +202,23 @@
     <div class="resumo-kpis">
       <div class="item"><div class="rotulo">Total de contatos</div><div class="valor" id="kpi-total">—</div></div>
       <div class="item"><div class="rotulo">Aprovados</div><div class="valor" id="kpi-aprovados">—</div></div>
+      <div class="item"><div class="rotulo">Entrevistas agendadas</div><div class="valor" id="kpi-entrevistas">—</div></div>
+      <div class="item"><div class="rotulo">Em andamento</div><div class="valor" id="kpi-andamento">—</div></div>
+      <div class="item"><div class="rotulo">Reprovados</div><div class="valor" id="kpi-reprovados">—</div></div>
+    </div>
+
+    <div class="aba-cabecalho">
+      <p class="subtitulo" style="margin:0;">Candidatos</p>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <select id="filtro-avaliacao-candidato" style="width:auto; min-width:200px;">
+          <option value="">Todas as avaliações</option>
+        </select>
+        <select id="ordenar-candidato" style="width:auto; min-width:170px;">
+          <option value="recentes">Mais recentes</option>
+          <option value="avaliacao-asc">Avaliação (A-Z)</option>
+          <option value="avaliacao-desc">Avaliação (Z-A)</option>
+        </select>
+      </div>
     </div>
 
     <div class="cartao">
@@ -479,6 +496,30 @@
     aguardando_disponibilidade_entrevista: '#b45309',
     entrevista_agendada: '#15803d',
     entrevista_cancelada: '#6b7280',
+  };
+
+  var ETAPAS_FINAIS = [
+    'aprovado', 'reprovado', 'entrevista_agendada', 'entrevista_cancelada',
+    'encerrado', 'sem_vaga', 'banco_recusado',
+  ];
+
+  var RANK_ETAPA = {
+    consentimento: 1,
+    cidade: 2,
+    banco_talentos: 3,
+    fastfood: 4,
+    atendimento: 5,
+    escolaridade: 6,
+    humano: 7,
+    aguardando_confirmacao_entrevista: 8,
+    aguardando_disponibilidade_entrevista: 9,
+    entrevista_agendada: 10,
+    entrevista_cancelada: 11,
+    aprovado: 12,
+    reprovado: 13,
+    banco_recusado: 14,
+    sem_vaga: 15,
+    encerrado: 16,
   };
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
@@ -833,16 +874,72 @@
 
   function renderizarTabela(candidatos) {
     candidatosAtuais = candidatos;
-    var corpo = document.getElementById('corpo-tabela');
-    var vazio = document.getElementById('tabela-vazia');
-    corpo.innerHTML = '';
 
     document.getElementById('kpi-total').textContent = candidatos.length;
     document.getElementById('kpi-aprovados').textContent = candidatos.filter(function (c) {
       return c.etapa === 'aprovado';
     }).length;
+    document.getElementById('kpi-entrevistas').textContent = candidatos.filter(function (c) {
+      return c.etapa === 'entrevista_agendada';
+    }).length;
+    document.getElementById('kpi-reprovados').textContent = candidatos.filter(function (c) {
+      return c.etapa === 'reprovado';
+    }).length;
+    document.getElementById('kpi-andamento').textContent = candidatos.filter(function (c) {
+      return ETAPAS_FINAIS.indexOf(c.etapa) === -1;
+    }).length;
+
+    popularFiltroAvaliacao(candidatos);
+    aplicarFiltroOrdenacaoCandidatos();
+  }
+
+  function popularFiltroAvaliacao(candidatos) {
+    var select = document.getElementById('filtro-avaliacao-candidato');
+    var valorAtual = select.value;
+    var vistos = {};
+    var opcoes = [];
+    candidatos.forEach(function (c) {
+      var rotulo = c.etapa_rotulo || c.etapa;
+      if (rotulo && !vistos[rotulo]) {
+        vistos[rotulo] = true;
+        opcoes.push(rotulo);
+      }
+    });
+    opcoes.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+    select.innerHTML = '<option value="">Todas as avaliações</option>' +
+      opcoes.map(function (r) { return '<option value="' + escapeHtml(r) + '">' + escapeHtml(r) + '</option>'; }).join('');
+    if (opcoes.indexOf(valorAtual) !== -1) select.value = valorAtual;
+  }
+
+  function aplicarFiltroOrdenacaoCandidatos() {
+    var filtro = document.getElementById('filtro-avaliacao-candidato').value;
+    var ordenacao = document.getElementById('ordenar-candidato').value;
+
+    var lista = candidatosAtuais.slice();
+    if (filtro) {
+      lista = lista.filter(function (c) { return (c.etapa_rotulo || c.etapa) === filtro; });
+    }
+    if (ordenacao === 'avaliacao-asc' || ordenacao === 'avaliacao-desc') {
+      lista.sort(function (a, b) {
+        var ra = RANK_ETAPA[a.etapa] || 99;
+        var rb = RANK_ETAPA[b.etapa] || 99;
+        if (ra !== rb) return ordenacao === 'avaliacao-asc' ? ra - rb : rb - ra;
+        return (a.etapa_rotulo || '').localeCompare(b.etapa_rotulo || '', 'pt-BR');
+      });
+    }
+
+    renderizarLinhasCandidatos(lista);
+  }
+
+  function renderizarLinhasCandidatos(candidatos) {
+    var corpo = document.getElementById('corpo-tabela');
+    var vazio = document.getElementById('tabela-vazia');
+    corpo.innerHTML = '';
 
     if (candidatos.length === 0) {
+      vazio.textContent = candidatosAtuais.length === 0
+        ? 'Nenhum candidato registrado ainda.'
+        : 'Nenhum candidato encontrado com esse filtro.';
       vazio.style.display = 'block';
       return;
     }
@@ -1469,6 +1566,9 @@
   });
   document.getElementById('botao-cancelar-janela').addEventListener('click', fecharModalJanela);
   document.getElementById('filtro-vaga-calendario').addEventListener('change', aplicarFiltroCalendario);
+
+  document.getElementById('filtro-avaliacao-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
+  document.getElementById('ordenar-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
 
   document.getElementById('botao-salvar-janela').addEventListener('click', function () {
     var botao = document.getElementById('botao-salvar-janela');
