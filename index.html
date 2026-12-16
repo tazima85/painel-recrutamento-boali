@@ -34,6 +34,16 @@
     background: #fff;
     font-family: inherit;
   }
+  .grupo-checkbox { display: flex; flex-direction: column; gap: 6px; }
+  .grupo-checkbox label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    font-weight: 400;
+    margin: 0;
+  }
+  .grupo-checkbox input { width: auto; }
   textarea {
     width: 100%;
     padding: 10px;
@@ -213,7 +223,7 @@
     <div class="cartao">
       <table>
         <thead>
-          <tr><th>Empresa</th><th>Cidade</th><th>Telefone de contato</th><th>Status</th><th>Ações</th></tr>
+          <tr><th>Empresa</th><th>Cidade</th><th>Telefone de contato</th><th>Status</th><th>Escala</th><th>Ações</th></tr>
         </thead>
         <tbody id="corpo-tabela-vagas"></tbody>
       </table>
@@ -355,6 +365,14 @@
       <option value="fechada">Fechada</option>
     </select>
 
+    <label>Escala de trabalho</label>
+    <div class="grupo-checkbox">
+      <label><input type="checkbox" class="vaga-escala" value="12x36" /> 12x36 (10h às 22h)</label>
+      <label><input type="checkbox" class="vaga-escala" value="5x2_10_18" /> 5x2 (10h às 18h)</label>
+      <label><input type="checkbox" class="vaga-escala" value="5x2_14_22" /> 5x2 (14h às 22h)</label>
+      <label><input type="checkbox" class="vaga-escala" value="freelancer" /> Freelancer</label>
+    </div>
+
     <div id="erro-modal-vaga" class="erro-modal"></div>
 
     <button id="botao-salvar-vaga">Salvar</button>
@@ -460,6 +478,12 @@
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
   var STATUS_VAGA_ROTULO = { aberta: 'Aberta', pausada: 'Pausada', fechada: 'Fechada' };
+  var ESCALA_ROTULO = {
+    '12x36': '12x36 (10h às 22h)',
+    '5x2_10_18': '5x2 (10h às 18h)',
+    '5x2_14_22': '5x2 (14h às 22h)',
+    freelancer: 'Freelancer',
+  };
 
   function urlRecurso(recurso) {
     return FUNCTION_URL + '?recurso=' + recurso;
@@ -879,12 +903,14 @@
 
     vagas.forEach(function (v) {
       var cor = STATUS_VAGA_COR[v.status] || '#6b7280';
+      var escalas = (v.escalas || []).map(function (e) { return ESCALA_ROTULO[e] || e; }).join(', ') || '—';
       var tr = document.createElement('tr');
       tr.innerHTML =
         '<td>' + escapeHtml(v.empresa) + '</td>' +
         '<td>' + escapeHtml(v.cidade) + '</td>' +
         '<td>' + escapeHtml(v.telefone_contato) + '</td>' +
         '<td><span class="badge" style="background:' + cor + '">' + escapeHtml(STATUS_VAGA_ROTULO[v.status] || v.status) + '</span></td>' +
+        '<td>' + escapeHtml(escalas) + '</td>' +
         '<td></td>';
       var tdAcoes = tr.lastChild;
       var botaoEditar = document.createElement('button');
@@ -916,6 +942,10 @@
       document.getElementById('vaga-cidade').value = vaga.cidade || '';
       document.getElementById('vaga-telefone').value = vaga.telefone_contato || '';
       document.getElementById('vaga-status').value = vaga.status || 'aberta';
+      var escalasVaga = vaga.escalas || [];
+      document.querySelectorAll('.vaga-escala').forEach(function (cb) {
+        cb.checked = escalasVaga.indexOf(cb.value) !== -1;
+      });
       botaoExcluir.style.display = 'inline-block';
     } else {
       document.getElementById('titulo-modal-vaga').textContent = 'Nova vaga';
@@ -923,6 +953,7 @@
       document.getElementById('vaga-cidade').value = '';
       document.getElementById('vaga-telefone').value = '';
       document.getElementById('vaga-status').value = 'aberta';
+      document.querySelectorAll('.vaga-escala').forEach(function (cb) { cb.checked = false; });
       botaoExcluir.style.display = 'none';
     }
     var erro = document.getElementById('erro-modal-vaga');
@@ -1392,6 +1423,7 @@
       cidade: document.getElementById('vaga-cidade').value.trim(),
       telefone_contato: document.getElementById('vaga-telefone').value.trim(),
       status: document.getElementById('vaga-status').value,
+      escalas: Array.prototype.map.call(document.querySelectorAll('.vaga-escala:checked'), function (cb) { return cb.value; }),
     };
     if (!dados.empresa || !dados.cidade || !dados.telefone_contato) {
       erro.textContent = 'Preencha empresa, cidade e telefone de contato.';
