@@ -346,10 +346,6 @@
     <label for="conversar-orientacao">Por onde a Lívia deve retomar?</label>
     <textarea id="conversar-orientacao" rows="4" placeholder="Ex.: pergunta se ela ainda tem interesse e repete a pergunta sobre o ensino médio"></textarea>
 
-    <div class="grupo-checkbox">
-      <label><input type="checkbox" id="conversar-sugerir-horario" /> Sugerir horário real de entrevista (busca o próximo horário livre na agenda da vaga em vez de usar o texto acima)</label>
-    </div>
-
     <div id="erro-modal-conversar" class="erro-modal"></div>
 
     <button id="botao-enviar-conversar">Enviar</button>
@@ -609,7 +605,7 @@
     });
   }
 
-  function retomarConversaNaApi(id, orientacao, sugerirHorario) {
+  function retomarConversaNaApi(id, orientacao) {
     var accessToken = localStorage.getItem(CHAVE_ACCESS);
     return fetch(urlRecurso('conversar'), {
       method: 'POST',
@@ -618,7 +614,7 @@
         Authorization: 'Bearer ' + accessToken,
         apikey: SUPABASE_PUBLISHABLE_KEY,
       },
-      body: JSON.stringify({ id: id, orientacao: orientacao, sugerirHorario: sugerirHorario }),
+      body: JSON.stringify({ id: id, orientacao: orientacao }),
     }).then(function (resposta) {
       return resposta.json().then(function (corpo) {
         if (!resposta.ok) throw new Error(corpo.error || 'Erro ao retomar a conversa.');
@@ -840,7 +836,6 @@
       'Diga por onde a Lívia deve retomar a conversa com ' + (candidato.nome || candidato.telefone) +
       '. A mensagem é enviada agora mesmo pelo WhatsApp.';
     document.getElementById('conversar-orientacao').value = '';
-    document.getElementById('conversar-sugerir-horario').checked = false;
     var erro = document.getElementById('erro-modal-conversar');
     erro.style.display = 'none';
     erro.textContent = '';
@@ -1470,15 +1465,14 @@
     var botao = document.getElementById('botao-enviar-conversar');
     var erro = document.getElementById('erro-modal-conversar');
     var orientacao = document.getElementById('conversar-orientacao').value.trim();
-    var sugerirHorario = document.getElementById('conversar-sugerir-horario').checked;
-    if (!orientacao && !sugerirHorario) {
+    if (!orientacao) {
       erro.textContent = 'Escreva uma orientação para a Lívia.';
       erro.style.display = 'block';
       return;
     }
     botao.disabled = true;
     erro.style.display = 'none';
-    retomarConversaNaApi(idEmConversa, orientacao, sugerirHorario)
+    retomarConversaNaApi(idEmConversa, orientacao)
       .then(function () {
         fecharModalConversar();
         return carregarPainel();
