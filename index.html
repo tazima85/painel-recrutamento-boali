@@ -44,6 +44,22 @@
     margin: 0;
   }
   .grupo-checkbox input { width: auto; }
+  .rotulo-info { display: flex; align-items: center; gap: 6px; }
+  .icone-info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #888;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    font-style: normal;
+    cursor: help;
+    flex-shrink: 0;
+  }
   textarea {
     width: 100%;
     padding: 10px;
@@ -399,6 +415,21 @@
       <label><input type="checkbox" class="vaga-escala" value="5x2_14_22" /> 5x2 (14h às 22h)</label>
       <label><input type="checkbox" class="vaga-escala" value="freelancer" /> Freelancer</label>
     </div>
+
+    <label for="vaga-salario">Salário (opcional)</label>
+    <input type="text" id="vaga-salario" placeholder="Ex.: R$ 1.500 + vale-transporte" />
+
+    <label for="vaga-beneficios">Demais benefícios (opcional)</label>
+    <textarea id="vaga-beneficios" rows="2" placeholder="Ex.: vale-refeição, vale-transporte, plano odontológico..."></textarea>
+
+    <label for="vaga-atividades">Atividades (opcional)</label>
+    <textarea id="vaga-atividades" rows="2" placeholder="Ex.: atendimento no caixa, preparo de lanches, reposição de estoque, limpeza do salão..."></textarea>
+
+    <label for="vaga-dia-a-dia" class="rotulo-info">
+      Dia a dia da vaga (opcional)
+      <i class="icone-info" title="Essa informação ajuda a Lívia a responder dúvidas do candidato e também reforça, já na triagem, exigências do dia a dia que ele precisa saber antes de se candidatar (ex.: ritmo de trabalho, horário de pico, trabalho em pé etc.).">i</i>
+    </label>
+    <textarea id="vaga-dia-a-dia" rows="3" placeholder="Ex.: loja com grande movimento no horário de almoço, trabalho em pé a maior parte do turno, atendimento rápido..."></textarea>
 
     <div id="erro-modal-vaga" class="erro-modal"></div>
 
@@ -1060,6 +1091,10 @@
       document.getElementById('vaga-telefone').value = vaga.telefone_contato || '';
       document.getElementById('vaga-endereco').value = vaga.endereco || '';
       document.getElementById('vaga-status').value = vaga.status || 'aberta';
+      document.getElementById('vaga-salario').value = vaga.salario || '';
+      document.getElementById('vaga-beneficios').value = vaga.beneficios || '';
+      document.getElementById('vaga-atividades').value = vaga.atividades || '';
+      document.getElementById('vaga-dia-a-dia').value = vaga.dia_a_dia || '';
       var escalasVaga = vaga.escalas || [];
       document.querySelectorAll('.vaga-escala').forEach(function (cb) {
         cb.checked = escalasVaga.indexOf(cb.value) !== -1;
@@ -1072,6 +1107,10 @@
       document.getElementById('vaga-telefone').value = '';
       document.getElementById('vaga-endereco').value = '';
       document.getElementById('vaga-status').value = 'aberta';
+      document.getElementById('vaga-salario').value = '';
+      document.getElementById('vaga-beneficios').value = '';
+      document.getElementById('vaga-atividades').value = '';
+      document.getElementById('vaga-dia-a-dia').value = '';
       document.querySelectorAll('.vaga-escala').forEach(function (cb) { cb.checked = false; });
       botaoExcluir.style.display = 'none';
     }
@@ -1557,6 +1596,10 @@
       endereco: document.getElementById('vaga-endereco').value.trim(),
       status: document.getElementById('vaga-status').value,
       escalas: Array.prototype.map.call(document.querySelectorAll('.vaga-escala:checked'), function (cb) { return cb.value; }),
+      salario: document.getElementById('vaga-salario').value.trim(),
+      beneficios: document.getElementById('vaga-beneficios').value.trim(),
+      atividades: document.getElementById('vaga-atividades').value.trim(),
+      dia_a_dia: document.getElementById('vaga-dia-a-dia').value.trim(),
     };
     if (!dados.empresa || !dados.cidade || !dados.telefone_contato) {
       erro.textContent = 'Preencha empresa, cidade e telefone de contato.';
