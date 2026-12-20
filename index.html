@@ -196,6 +196,7 @@
     <button class="aba-botao ativa" id="aba-botao-candidatos">Candidatos</button>
     <button class="aba-botao" id="aba-botao-vagas">Vagas</button>
     <button class="aba-botao" id="aba-botao-calendario">Calendário</button>
+    <button class="aba-botao" id="aba-botao-admin">Admin</button>
   </div>
 
   <div id="aba-candidatos" class="aba-conteudo ativa">
@@ -209,7 +210,13 @@
 
     <div class="aba-cabecalho">
       <p class="subtitulo" style="margin:0;">Candidatos</p>
-      <div style="display:flex; gap:8px; align-items:center;">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <select id="filtro-cidade-candidato" style="width:auto; min-width:160px;">
+          <option value="">Todas as cidades</option>
+        </select>
+        <select id="filtro-vaga-candidato" style="width:auto; min-width:180px;">
+          <option value="">Todas as vagas</option>
+        </select>
         <select id="filtro-avaliacao-candidato" style="width:auto; min-width:200px;">
           <option value="">Todas as avaliações</option>
         </select>
@@ -260,6 +267,22 @@
     </div>
     <div class="cartao">
       <div id="calendario-container"></div>
+    </div>
+  </div>
+
+  <div id="aba-admin" class="aba-conteudo">
+    <div class="aba-cabecalho">
+      <p class="subtitulo" style="margin:0;">Números que recebem os avisos da Lívia</p>
+      <button id="botao-novo-admin">+ Novo admin</button>
+    </div>
+    <div class="cartao">
+      <table>
+        <thead>
+          <tr><th>Nome</th><th>Telefone</th><th>Vagas</th><th>Ações</th></tr>
+        </thead>
+        <tbody id="corpo-tabela-admin"></tbody>
+      </table>
+      <p id="tabela-admin-vazia" class="resultado-vazio" style="display:none;">Nenhum admin cadastrado ainda — os alertas da Lívia não vão para ninguém até cadastrar um aqui.</p>
     </div>
   </div>
 </div>
@@ -405,6 +428,27 @@
     <button id="botao-salvar-vaga">Salvar</button>
     <button class="secundario" id="botao-cancelar-vaga">Cancelar</button>
     <button class="perigo" id="botao-excluir-vaga" style="display:none;">Excluir</button>
+  </div>
+</div>
+
+<div id="sobreposicao-admin" class="sobreposicao">
+  <div class="modal">
+    <h2 id="titulo-modal-admin">Novo admin</h2>
+
+    <label for="admin-nome">Nome</label>
+    <input type="text" id="admin-nome" />
+
+    <label for="admin-telefone">Telefone (com DDI e DDD)</label>
+    <input type="text" id="admin-telefone" placeholder="5516999999999" />
+
+    <label>Vagas associadas</label>
+    <div class="grupo-checkbox" id="admin-vagas-checkboxes"></div>
+
+    <div id="erro-modal-admin" class="erro-modal"></div>
+
+    <button id="botao-salvar-admin">Salvar</button>
+    <button class="secundario" id="botao-cancelar-admin">Cancelar</button>
+    <button class="perigo" id="botao-excluir-admin" style="display:none;">Excluir</button>
   </div>
 </div>
 
@@ -590,7 +634,9 @@
   var idJanelaEmEdicao = null;
   var idEntrevistaEmEdicao = null;
   var idEmConversa = null;
-  var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela', id }
+  var administradoresAtuais = [];
+  var idAdminEmEdicao = null;
+  var exclusaoPendente = null; // { tipo: 'candidato' | 'vaga' | 'janela' | 'admin', id }
   var abaAtual = 'candidatos';
   var calendarioInstancia = null;
   var liviaAtiva = true;
@@ -702,6 +748,64 @@
     }).then(function (resposta) {
       return resposta.json().then(function (corpo) {
         if (!resposta.ok) throw new Error(corpo.error || 'Erro ao excluir vaga.');
+        return corpo;
+      });
+    });
+  }
+
+  function buscarAdministradores() {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    if (!accessToken) return Promise.reject(new Error('Sem sessão.'));
+    return fetch(urlRecurso('administradores'), {
+      headers: { Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+    }).then(function (resposta) {
+      if (resposta.status === 401 || resposta.status === 403) {
+        throw new Error('Sessão expirada ou sem permissão. Faça login novamente.');
+      }
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao buscar administradores.');
+        return corpo.administradores || [];
+      });
+    });
+  }
+
+  function criarAdministradorApi(dados) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('administradores'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify(dados),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao criar admin.');
+        return corpo;
+      });
+    });
+  }
+
+  function patchAdministrador(id, patch) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('administradores'), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id, patch: patch }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao salvar admin.');
+        return corpo;
+      });
+    });
+  }
+
+  function excluirAdministradorApi(id) {
+    var accessToken = localStorage.getItem(CHAVE_ACCESS);
+    return fetch(urlRecurso('administradores'), {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken, apikey: SUPABASE_PUBLISHABLE_KEY },
+      body: JSON.stringify({ id: id }),
+    }).then(function (resposta) {
+      return resposta.json().then(function (corpo) {
+        if (!resposta.ok) throw new Error(corpo.error || 'Erro ao excluir admin.');
         return corpo;
       });
     });
@@ -905,6 +1009,8 @@
     }).length;
 
     popularFiltroAvaliacao(candidatos);
+    popularFiltroCidadeCandidato(candidatos);
+    popularFiltroVagaCandidato(candidatos);
     aplicarFiltroOrdenacaoCandidatos();
   }
 
@@ -926,13 +1032,55 @@
     if (opcoes.indexOf(valorAtual) !== -1) select.value = valorAtual;
   }
 
+  function popularFiltroCidadeCandidato(candidatos) {
+    var select = document.getElementById('filtro-cidade-candidato');
+    var valorAtual = select.value;
+    var vistos = {};
+    var opcoes = [];
+    candidatos.forEach(function (c) {
+      if (c.cidade && !vistos[c.cidade]) {
+        vistos[c.cidade] = true;
+        opcoes.push(c.cidade);
+      }
+    });
+    opcoes.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+    select.innerHTML = '<option value="">Todas as cidades</option>' +
+      opcoes.map(function (c) { return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>'; }).join('');
+    if (opcoes.indexOf(valorAtual) !== -1) select.value = valorAtual;
+  }
+
+  function popularFiltroVagaCandidato(candidatos) {
+    var select = document.getElementById('filtro-vaga-candidato');
+    var valorAtual = select.value;
+    var vistos = {};
+    var opcoes = [];
+    candidatos.forEach(function (c) {
+      if (c.vaga_id && c.vaga_empresa && !vistos[c.vaga_id]) {
+        vistos[c.vaga_id] = true;
+        opcoes.push({ id: c.vaga_id, rotulo: c.vaga_empresa + (c.vaga_cidade ? ' — ' + c.vaga_cidade : '') });
+      }
+    });
+    opcoes.sort(function (a, b) { return a.rotulo.localeCompare(b.rotulo, 'pt-BR'); });
+    select.innerHTML = '<option value="">Todas as vagas</option>' +
+      opcoes.map(function (o) { return '<option value="' + escapeHtml(o.id) + '">' + escapeHtml(o.rotulo) + '</option>'; }).join('');
+    if (opcoes.some(function (o) { return o.id === valorAtual; })) select.value = valorAtual;
+  }
+
   function aplicarFiltroOrdenacaoCandidatos() {
     var filtro = document.getElementById('filtro-avaliacao-candidato').value;
+    var cidade = document.getElementById('filtro-cidade-candidato').value;
+    var vagaId = document.getElementById('filtro-vaga-candidato').value;
     var ordenacao = document.getElementById('ordenar-candidato').value;
 
     var lista = candidatosAtuais.slice();
     if (filtro) {
       lista = lista.filter(function (c) { return (c.etapa_rotulo || c.etapa) === filtro; });
+    }
+    if (cidade) {
+      lista = lista.filter(function (c) { return c.cidade === cidade; });
+    }
+    if (vagaId) {
+      lista = lista.filter(function (c) { return c.vaga_id === vagaId; });
     }
     if (ordenacao === 'avaliacao-asc' || ordenacao === 'avaliacao-desc') {
       lista.sort(function (a, b) {
@@ -1084,6 +1232,90 @@
   function fecharModalVaga() {
     idVagaEmEdicao = null;
     document.getElementById('sobreposicao-vaga').classList.remove('aberta');
+  }
+
+  function rotuloVagaAdmin(vaga) {
+    return vaga.empresa + (vaga.cidade ? ' — ' + vaga.cidade : '');
+  }
+
+  function renderizarTabelaAdministradores(administradores) {
+    administradoresAtuais = administradores;
+    var corpo = document.getElementById('corpo-tabela-admin');
+    var vazio = document.getElementById('tabela-admin-vazia');
+    corpo.innerHTML = '';
+
+    if (administradores.length === 0) {
+      vazio.style.display = 'block';
+      return;
+    }
+    vazio.style.display = 'none';
+
+    administradores.forEach(function (a) {
+      var vagasDoAdmin = (a.vaga_ids || []).map(function (vagaId) {
+        var vaga = vagasAtuais.filter(function (v) { return v.id === vagaId; })[0];
+        return vaga ? rotuloVagaAdmin(vaga) : null;
+      }).filter(Boolean);
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + escapeHtml(a.nome || '—') + '</td>' +
+        '<td>' + escapeHtml(a.telefone) + '</td>' +
+        '<td>' + escapeHtml(vagasDoAdmin.length > 0 ? vagasDoAdmin.join(', ') : '—') + '</td>' +
+        '<td></td>';
+      var tdAcoes = tr.lastChild;
+      var botaoEditar = document.createElement('button');
+      botaoEditar.className = 'pequeno secundario';
+      botaoEditar.textContent = 'Editar';
+      botaoEditar.addEventListener('click', (function (id) {
+        return function () { abrirModalAdmin(id); };
+      })(a.id));
+      var botaoExcluir = document.createElement('button');
+      botaoExcluir.className = 'pequeno perigo';
+      botaoExcluir.textContent = 'Excluir';
+      botaoExcluir.addEventListener('click', (function (id, nome) {
+        return function () { abrirModalExcluir('admin', id, nome); };
+      })(a.id, a.nome || a.telefone));
+      tdAcoes.appendChild(botaoEditar);
+      tdAcoes.appendChild(botaoExcluir);
+      corpo.appendChild(tr);
+    });
+  }
+
+  function popularCheckboxesVagaAdmin(vagaIdsSelecionados) {
+    var container = document.getElementById('admin-vagas-checkboxes');
+    container.innerHTML = vagasAtuais.map(function (v) {
+      var marcado = (vagaIdsSelecionados || []).indexOf(v.id) !== -1 ? ' checked' : '';
+      return '<label><input type="checkbox" class="admin-vaga" value="' + escapeHtml(v.id) + '"' + marcado + ' /> ' +
+        escapeHtml(rotuloVagaAdmin(v)) + '</label>';
+    }).join('') || '<p class="resultado-vazio" style="padding:4px 0;">Nenhuma vaga cadastrada ainda.</p>';
+  }
+
+  function abrirModalAdmin(id) {
+    idAdminEmEdicao = id || null;
+    var botaoExcluir = document.getElementById('botao-excluir-admin');
+    if (id) {
+      var admin = administradoresAtuais.filter(function (a) { return a.id === id; })[0];
+      if (!admin) return;
+      document.getElementById('titulo-modal-admin').textContent = 'Editar admin';
+      document.getElementById('admin-nome').value = admin.nome || '';
+      document.getElementById('admin-telefone').value = admin.telefone || '';
+      popularCheckboxesVagaAdmin(admin.vaga_ids);
+      botaoExcluir.style.display = 'inline-block';
+    } else {
+      document.getElementById('titulo-modal-admin').textContent = 'Novo admin';
+      document.getElementById('admin-nome').value = '';
+      document.getElementById('admin-telefone').value = '';
+      popularCheckboxesVagaAdmin([]);
+      botaoExcluir.style.display = 'none';
+    }
+    var erro = document.getElementById('erro-modal-admin');
+    erro.style.display = 'none';
+    erro.textContent = '';
+    document.getElementById('sobreposicao-admin').classList.add('aberta');
+  }
+
+  function fecharModalAdmin() {
+    idAdminEmEdicao = null;
+    document.getElementById('sobreposicao-admin').classList.remove('aberta');
   }
 
   function formatarHora(valor) {
@@ -1289,12 +1521,20 @@
         })
         .catch(tratarErroSessao);
     }
+    if (nome === 'admin') {
+      return Promise.all([buscarVagas(), buscarAdministradores()])
+        .then(function (resultados) {
+          vagasAtuais = resultados[0];
+          renderizarTabelaAdministradores(resultados[1]);
+        })
+        .catch(tratarErroSessao);
+    }
     return buscarCandidatos().then(renderizarTabela).catch(tratarErroSessao);
   }
 
   function mostrarAba(nome) {
     abaAtual = nome;
-    ['candidatos', 'vagas', 'calendario'].forEach(function (outro) {
+    ['candidatos', 'vagas', 'calendario', 'admin'].forEach(function (outro) {
       document.getElementById('aba-' + outro).classList.toggle('ativa', outro === nome);
       document.getElementById('aba-botao-' + outro).classList.toggle('ativa', outro === nome);
     });
@@ -1524,6 +1764,7 @@
     var chamada =
       pendente.tipo === 'candidato' ? excluirCandidatoNaApi(pendente.id) :
       pendente.tipo === 'vaga' ? excluirVagaApi(pendente.id) :
+      pendente.tipo === 'admin' ? excluirAdministradorApi(pendente.id) :
       excluirJanelaApi(pendente.id);
     botao.disabled = true;
     chamada
@@ -1543,6 +1784,7 @@
   document.getElementById('aba-botao-candidatos').addEventListener('click', function () { mostrarAba('candidatos'); });
   document.getElementById('aba-botao-vagas').addEventListener('click', function () { mostrarAba('vagas'); });
   document.getElementById('aba-botao-calendario').addEventListener('click', function () { mostrarAba('calendario'); });
+  document.getElementById('aba-botao-admin').addEventListener('click', function () { mostrarAba('admin'); });
 
   document.getElementById('botao-nova-vaga').addEventListener('click', function () { abrirModalVaga(null); });
   document.getElementById('botao-cancelar-vaga').addEventListener('click', fecharModalVaga);
@@ -1587,6 +1829,46 @@
     abrirModalExcluir('vaga', id, vaga ? vaga.empresa : 'esta vaga');
   });
 
+  document.getElementById('botao-novo-admin').addEventListener('click', function () { abrirModalAdmin(null); });
+  document.getElementById('botao-cancelar-admin').addEventListener('click', fecharModalAdmin);
+
+  document.getElementById('botao-salvar-admin').addEventListener('click', function () {
+    var botao = document.getElementById('botao-salvar-admin');
+    var erro = document.getElementById('erro-modal-admin');
+    var dados = {
+      nome: document.getElementById('admin-nome').value.trim(),
+      telefone: document.getElementById('admin-telefone').value.trim(),
+      vaga_ids: Array.prototype.map.call(document.querySelectorAll('.admin-vaga:checked'), function (cb) { return cb.value; }),
+    };
+    if (!dados.telefone) {
+      erro.textContent = 'Preencha o telefone.';
+      erro.style.display = 'block';
+      return;
+    }
+    botao.disabled = true;
+    var chamada = idAdminEmEdicao ? patchAdministrador(idAdminEmEdicao, dados) : criarAdministradorApi(dados);
+    chamada
+      .then(function () {
+        fecharModalAdmin();
+        return carregarAba('admin');
+      })
+      .catch(function (e) {
+        erro.textContent = e.message;
+        erro.style.display = 'block';
+      })
+      .finally(function () {
+        botao.disabled = false;
+      });
+  });
+
+  document.getElementById('botao-excluir-admin').addEventListener('click', function () {
+    if (!idAdminEmEdicao) return;
+    var admin = administradoresAtuais.filter(function (a) { return a.id === idAdminEmEdicao; })[0];
+    var id = idAdminEmEdicao;
+    fecharModalAdmin();
+    abrirModalExcluir('admin', id, admin ? (admin.nome || admin.telefone) : 'este admin');
+  });
+
   document.getElementById('botao-novo-horario').addEventListener('click', function () {
     var hoje = new Date();
     var iso = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0');
@@ -1596,6 +1878,8 @@
   document.getElementById('filtro-vaga-calendario').addEventListener('change', aplicarFiltroCalendario);
 
   document.getElementById('filtro-avaliacao-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
+  document.getElementById('filtro-cidade-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
+  document.getElementById('filtro-vaga-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
   document.getElementById('ordenar-candidato').addEventListener('change', aplicarFiltroOrdenacaoCandidatos);
 
   document.getElementById('botao-salvar-janela').addEventListener('click', function () {
