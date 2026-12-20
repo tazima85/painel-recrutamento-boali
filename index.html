@@ -44,6 +44,22 @@
     margin: 0;
   }
   .grupo-checkbox input { width: auto; }
+  .rotulo-info { display: flex; align-items: center; gap: 6px; }
+  .icone-info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #888;
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    font-style: normal;
+    cursor: help;
+    flex-shrink: 0;
+  }
   textarea {
     width: 100%;
     padding: 10px;
@@ -311,9 +327,10 @@
       <option value="consentimento">Em andamento (consentimento)</option>
       <option value="cidade">Em andamento (cidade)</option>
       <option value="banco_talentos">Aguardando resposta (banco de currículos)</option>
-      <option value="fastfood">Em andamento (fast food)</option>
+      <option value="fastfood">Em andamento (ramo de alimentação)</option>
       <option value="atendimento">Em andamento (atendimento)</option>
       <option value="escolaridade">Em andamento (escolaridade)</option>
+      <option value="aguardando_confirmacao_dia_a_dia">Aguardando topar a rotina da vaga</option>
       <option value="aprovado">Aprovado</option>
       <option value="aguardando_confirmacao_entrevista">Aguardando confirmar horário de entrevista</option>
       <option value="aguardando_disponibilidade_entrevista">Aguardando disponibilidade p/ entrevista</option>
@@ -321,13 +338,14 @@
       <option value="entrevista_cancelada">Entrevista cancelada</option>
       <option value="falta_entrevista">Faltou à entrevista</option>
       <option value="reprovado">Reprovado</option>
+      <option value="recusou_rotina">Não quis seguir após conhecer a rotina</option>
       <option value="humano">Com atendente humano</option>
       <option value="encerrado">Encerrado (sem resposta)</option>
       <option value="sem_vaga">Sem vaga na região</option>
       <option value="banco_recusado">Não quis ficar no banco de currículos</option>
     </select>
 
-    <label for="editar-exp-fastfood">Experiência em fast food</label>
+    <label for="editar-exp-fastfood">Experiência em ramo de alimentação</label>
     <select id="editar-exp-fastfood">
       <option value="">—</option>
       <option value="sim">Sim</option>
@@ -335,7 +353,7 @@
       <option value="incerto">Incerto</option>
     </select>
 
-    <label for="editar-exp-fastfood-detalhe">Detalhe (fast food)</label>
+    <label for="editar-exp-fastfood-detalhe">Detalhe (ramo de alimentação)</label>
     <input type="text" id="editar-exp-fastfood-detalhe" />
 
     <label for="editar-exp-atendimento">Experiência em atendimento</label>
@@ -422,6 +440,21 @@
       <label><input type="checkbox" class="vaga-escala" value="5x2_14_22" /> 5x2 (14h às 22h)</label>
       <label><input type="checkbox" class="vaga-escala" value="freelancer" /> Freelancer</label>
     </div>
+
+    <label for="vaga-salario">Salário (opcional)</label>
+    <input type="text" id="vaga-salario" placeholder="Ex.: R$ 1.500 + vale-transporte" />
+
+    <label for="vaga-beneficios">Demais benefícios (opcional)</label>
+    <textarea id="vaga-beneficios" rows="2" placeholder="Ex.: vale-refeição, vale-transporte, plano odontológico..."></textarea>
+
+    <label for="vaga-atividades">Atividades (opcional)</label>
+    <textarea id="vaga-atividades" rows="2" placeholder="Ex.: atendimento no caixa, preparo de lanches, reposição de estoque, limpeza do salão..."></textarea>
+
+    <label for="vaga-dia-a-dia" class="rotulo-info">
+      Dia a dia da vaga (opcional)
+      <i class="icone-info" title="Essa informação ajuda a Lívia a responder dúvidas do candidato e também reforça, já na triagem, exigências do dia a dia que ele precisa saber antes de se candidatar (ex.: ritmo de trabalho, horário de pico, trabalho em pé etc.).">i</i>
+    </label>
+    <textarea id="vaga-dia-a-dia" rows="3" placeholder="Ex.: loja com grande movimento no horário de almoço, trabalho em pé a maior parte do turno, atendimento rápido..."></textarea>
 
     <div id="erro-modal-vaga" class="erro-modal"></div>
 
@@ -542,6 +575,8 @@
     escolaridade: '#1d4ed8',
     sem_vaga: '#6b7280',
     banco_recusado: '#6b7280',
+    aguardando_confirmacao_dia_a_dia: '#b45309',
+    recusou_rotina: '#6b7280',
     aguardando_confirmacao_entrevista: '#b45309',
     aguardando_disponibilidade_entrevista: '#b45309',
     entrevista_agendada: '#15803d',
@@ -551,7 +586,7 @@
 
   var ETAPAS_FINAIS = [
     'aprovado', 'reprovado', 'entrevista_agendada', 'entrevista_cancelada',
-    'falta_entrevista', 'encerrado', 'sem_vaga', 'banco_recusado',
+    'falta_entrevista', 'encerrado', 'sem_vaga', 'banco_recusado', 'recusou_rotina',
   ];
 
   var RANK_ETAPA = {
@@ -561,17 +596,19 @@
     fastfood: 4,
     atendimento: 5,
     escolaridade: 6,
-    humano: 7,
-    aguardando_confirmacao_entrevista: 8,
-    aguardando_disponibilidade_entrevista: 9,
-    entrevista_agendada: 10,
-    entrevista_cancelada: 11,
-    falta_entrevista: 12,
-    aprovado: 13,
-    reprovado: 14,
-    banco_recusado: 15,
-    sem_vaga: 16,
-    encerrado: 17,
+    aguardando_confirmacao_dia_a_dia: 7,
+    humano: 8,
+    aguardando_confirmacao_entrevista: 9,
+    aguardando_disponibilidade_entrevista: 10,
+    entrevista_agendada: 11,
+    entrevista_cancelada: 12,
+    falta_entrevista: 13,
+    aprovado: 14,
+    reprovado: 15,
+    recusou_rotina: 16,
+    banco_recusado: 17,
+    sem_vaga: 18,
+    encerrado: 19,
   };
 
   var STATUS_VAGA_COR = { aberta: '#15803d', pausada: '#b45309', fechada: '#6b7280' };
@@ -1111,7 +1148,7 @@
     candidatos.forEach(function (c) {
       var cor = ROTULO_COR[c.etapa] || '#6b7280';
       var detalhes = [];
-      if (c.exp_fastfood === 'sim') detalhes.push('fast food');
+      if (c.exp_fastfood === 'sim') detalhes.push('ramo de alimentação');
       if (c.exp_atendimento === 'sim') detalhes.push('atendimento');
       if (c.exp_ensino_medio === 'sim') detalhes.push('ensino médio');
       else if (c.exp_ensino_medio === 'nao') detalhes.push('sem ensino médio');
@@ -1208,6 +1245,10 @@
       document.getElementById('vaga-telefone').value = vaga.telefone_contato || '';
       document.getElementById('vaga-endereco').value = vaga.endereco || '';
       document.getElementById('vaga-status').value = vaga.status || 'aberta';
+      document.getElementById('vaga-salario').value = vaga.salario || '';
+      document.getElementById('vaga-beneficios').value = vaga.beneficios || '';
+      document.getElementById('vaga-atividades').value = vaga.atividades || '';
+      document.getElementById('vaga-dia-a-dia').value = vaga.dia_a_dia || '';
       var escalasVaga = vaga.escalas || [];
       document.querySelectorAll('.vaga-escala').forEach(function (cb) {
         cb.checked = escalasVaga.indexOf(cb.value) !== -1;
@@ -1220,6 +1261,10 @@
       document.getElementById('vaga-telefone').value = '';
       document.getElementById('vaga-endereco').value = '';
       document.getElementById('vaga-status').value = 'aberta';
+      document.getElementById('vaga-salario').value = '';
+      document.getElementById('vaga-beneficios').value = '';
+      document.getElementById('vaga-atividades').value = '';
+      document.getElementById('vaga-dia-a-dia').value = '';
       document.querySelectorAll('.vaga-escala').forEach(function (cb) { cb.checked = false; });
       botaoExcluir.style.display = 'none';
     }
@@ -1799,6 +1844,10 @@
       endereco: document.getElementById('vaga-endereco').value.trim(),
       status: document.getElementById('vaga-status').value,
       escalas: Array.prototype.map.call(document.querySelectorAll('.vaga-escala:checked'), function (cb) { return cb.value; }),
+      salario: document.getElementById('vaga-salario').value.trim(),
+      beneficios: document.getElementById('vaga-beneficios').value.trim(),
+      atividades: document.getElementById('vaga-atividades').value.trim(),
+      dia_a_dia: document.getElementById('vaga-dia-a-dia').value.trim(),
     };
     if (!dados.empresa || !dados.cidade || !dados.telefone_contato) {
       erro.textContent = 'Preencha empresa, cidade e telefone de contato.';
